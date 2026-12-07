@@ -6,14 +6,21 @@ interface Task {
   id: number;
   title: string;
   description?: string | null;
+  supervisorEmail?: string | null;
   deadline?: string | null;
+  completedAt?: string | null;
   priority: 'Low' | 'Medium' | 'High';
   status: 'Pending' | 'Completed';
 }
 
+type TaskListEntry =
+  | { type: 'day'; key: string; label: string; count: number }
+  | { type: 'task'; key: string; task: Task };
+
 interface TaskForm {
   title: string;
   description: string;
+  supervisorEmail: string;
   deadline: string;
   priority: 'Low' | 'Medium' | 'High';
 }
@@ -32,6 +39,7 @@ const editingTaskId = ref<number | null>(null);
 const form = ref<TaskForm>({
   title: '',
   description: '',
+  supervisorEmail: '',
   deadline: '',
   priority: 'Medium',
 });
@@ -40,6 +48,98 @@ const filteredTasks = computed(() => {
   return tasks.value.filter(
     task => task.status === activeTab.value
   );
+});
+
+const getDateKey = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
+const completedTaskGroups = computed(() => {
+  const groups = new Map<string, { label: string; tasks: Task[] }>();
+
+  for (const task of filteredTasks.value) {
+    const completedDate = task.completedAt
+      ? new Date(task.completedAt)
+      : null;
+    const validDate =
+      completedDate && !Number.isNaN(completedDate.getTime())
+        ? completedDate
+        : null;
+    const key = validDate ? getDateKey(validDate) : 'unknown';
+
+    let label = 'Tanggal tidak tersedia';
+
+    if (validDate) {
+      const today = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+
+      if (key === getDateKey(today)) {
+        label = 'Hari ini';
+      } else if (key === getDateKey(yesterday)) {
+        label = 'Kemarin';
+      } else {
+        label = new Date(
+          validDate.getFullYear(),
+          validDate.getMonth(),
+          validDate.getDate(),
+        ).toLocaleDateString('id-ID', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        });
+      }
+    }
+
+    const group = groups.get(key) ?? { label, tasks: [] };
+    group.tasks.push(task);
+    groups.set(key, group);
+  }
+
+  return [...groups.entries()]
+    .sort(([dateA], [dateB]) => {
+      if (dateA === 'unknown') return 1;
+      if (dateB === 'unknown') return -1;
+      return dateB.localeCompare(dateA);
+    })
+    .map(([key, group]) => ({
+      key,
+      label: group.label,
+      tasks: group.tasks.sort(
+        (taskA, taskB) =>
+          new Date(taskB.completedAt ?? 0).getTime() -
+          new Date(taskA.completedAt ?? 0).getTime(),
+      ),
+    }));
+});
+
+const taskListEntries = computed<TaskListEntry[]>(() => {
+  if (activeTab.value !== 'Completed') {
+    return filteredTasks.value.map(task => ({
+      type: 'task',
+      key: `task-${task.id}`,
+      task,
+    }));
+  }
+
+  return completedTaskGroups.value.flatMap(group => [
+    {
+      type: 'day' as const,
+      key: `day-${group.key}`,
+      label: group.label,
+      count: group.tasks.length,
+    },
+    ...group.tasks.map(task => ({
+      type: 'task' as const,
+      key: `task-${task.id}`,
+      task,
+    })),
+  ]);
 });
 
 const pendingCount = computed(() => {
@@ -83,6 +183,7 @@ const openAddForm = () => {
   form.value = {
     title: '',
     description: '',
+    supervisorEmail: '',
     deadline: '',
     priority: 'Medium',
   };
@@ -98,6 +199,7 @@ const openEditForm = (task: Task) => {
   form.value = {
     title: task.title,
     description: task.description || '',
+    supervisorEmail: task.supervisorEmail || '',
     deadline: task.deadline
       ? String(task.deadline).slice(0, 10)
       : '',
@@ -129,6 +231,7 @@ const saveTask = async () => {
     const payload = {
       title: form.value.title.trim(),
       description: form.value.description.trim() || null,
+      supervisorEmail: form.value.supervisorEmail.trim() || null,
       deadline: form.value.deadline || null,
       priority: form.value.priority,
     };
@@ -158,8 +261,12 @@ const saveTask = async () => {
 // Menyelesaikan tugas
 const completeTask = async (id: number) => {
   try {
-    await api.patch(`/tasks/${id}/complete`);
+    const response = await api.patch(`/tasks/${id}/complete`);
     await loadTasks();
+
+    if (response.data.notification?.status === 'failed') {
+      window.alert(response.data.notification.message);
+    }
   } catch (error: any) {
     alert(
       error.response?.data?.message ||
@@ -301,71 +408,81 @@ onMounted(loadTasks);
 
     <!-- TASK LIST -->
     <div v-else class="task-list">
-      <article
-        v-for="task in filteredTasks"
-        :key="task.id"
-        class="task-card"
-      >
-        <div class="task-main">
-          <div class="task-title-row">
-            <h3 :class="{ completed: task.status === 'Completed' }">
-              {{ task.title }}
-            </h3>
+      <template v-for="entry in taskListEntries" :key="entry.key">
+        <div v-if="entry.type === 'day'" class="task-day-heading">
+          <h2>{{ entry.label }}</h2>
+          <span>{{ entry.count }} tugas</span>
+        </div>
 
-            <span
-              class="priority-badge"
-              :class="priorityClass(task.priority)"
+        <article v-else class="task-card">
+          <div class="task-main">
+            <div class="task-title-row">
+              <h3 :class="{ completed: entry.task.status === 'Completed' }">
+                {{ entry.task.title }}
+              </h3>
+
+              <span
+                class="priority-badge"
+                :class="priorityClass(entry.task.priority)"
+              >
+                {{ entry.task.priority }}
+              </span>
+            </div>
+
+            <p
+              v-if="entry.task.description"
+              class="task-description"
             >
-              {{ task.priority }}
-            </span>
+              {{ entry.task.description }}
+            </p>
+
+            <p
+              v-if="entry.task.supervisorEmail"
+              class="task-supervisor-email"
+            >
+              Email atasan: {{ entry.task.supervisorEmail }}
+            </p>
+
+            <div class="task-meta">
+              <span>◷ {{ formatDeadline(entry.task.deadline) }}</span>
+            </div>
           </div>
 
-          <p
-            v-if="task.description"
-            class="task-description"
-          >
-            {{ task.description }}
-          </p>
+          <div class="task-actions">
+            <button
+              v-if="entry.task.status === 'Pending'"
+              class="edit-button"
+              @click="openEditForm(entry.task)"
+            >
+              Edit
+            </button>
 
-          <div class="task-meta">
-            <span>◷ {{ formatDeadline(task.deadline) }}</span>
+            <button
+              v-if="entry.task.status === 'Pending'"
+              class="complete-button"
+              @click="completeTask(entry.task.id)"
+            >
+              ✓ Complete
+            </button>
+
+            <button
+              v-else
+              class="restore-button"
+              @click="restoreTask(entry.task.id)"
+            >
+              ↶ Restore
+            </button>
+
+            <button
+              class="delete-button"
+              title="Delete task"
+              @click="deleteTask(entry.task.id)"
+            >
+              ×
+            </button>
           </div>
-        </div>
-
-        <div class="task-actions">
-          <button
-            v-if="task.status === 'Pending'"
-            class="edit-button"
-            @click="openEditForm(task)"
-          >
-            Edit
-          </button>
-
-          <button
-            v-if="task.status === 'Pending'"
-            class="complete-button"
-            @click="completeTask(task.id)"
-          >
-            ✓ Complete
-          </button>
-
-          <button
-            v-else
-            class="restore-button"
-            @click="restoreTask(task.id)"
-          >
-            ↶ Restore
-          </button>
-
-          <button
-            class="delete-button"
-            title="Delete task"
-            @click="deleteTask(task.id)"
-          >
-            ×
-          </button>
-        </div>
-      </article>
+        </article>
+      </template>
     </div>
 
     <!-- ADD / EDIT MODAL -->
@@ -421,6 +538,22 @@ onMounted(loadTasks);
               placeholder="Describe your task..."
               rows="3"
             ></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="task-supervisor-email">
+              Email atasan / pemberi tugas
+              <span>(Opsional)</span>
+            </label>
+
+            <input
+              id="task-supervisor-email"
+              v-model="form.supervisorEmail"
+              type="email"
+              autocomplete="email"
+              placeholder="nama@perusahaan.com"
+              maxlength="150"
+            />
           </div>
 
           <div class="form-group">
@@ -499,7 +632,7 @@ onMounted(loadTasks);
 }
 
 .eyebrow {
-  color: #d58d7e;
+  color: #a96559;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -512,7 +645,7 @@ onMounted(loadTasks);
 
 .subtitle {
   font-size: 11px;
-  color: #aaa39a;
+  color: #77736d;
   margin-top: 8px;
 }
 
@@ -521,10 +654,15 @@ onMounted(loadTasks);
   border: none;
   border-radius: 9px;
   padding: 11px 15px;
-  background: #e99b8b;
+  background: #ad665b;
   color: white;
   font-size: 11px;
   cursor: pointer;
+}
+
+.add-button:hover,
+.save-button:hover:not(:disabled) {
+  background: #9d584e;
 }
 
 .task-summary {
@@ -543,7 +681,7 @@ onMounted(loadTasks);
 
 .task-summary span {
   display: block;
-  color: #aaa39a;
+  color: #817a72;
   font-size: 10px;
 }
 
@@ -564,16 +702,16 @@ onMounted(loadTasks);
   background: none;
   border: none;
   padding: 12px 2px;
-  color: #aaa39a;
+  color: #817a72;
   font-size: 12px;
   border-bottom: 2px solid transparent;
   cursor: pointer;
 }
 
 .task-tabs button.selected {
-  color: #d58d7e;
+  color: #9d584e;
   font-weight: 600;
-  border-bottom-color: #e99b8b;
+  border-bottom-color: #ad665b;
 }
 
 .task-tabs span {
@@ -585,6 +723,30 @@ onMounted(loadTasks);
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.task-day-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 12px;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.task-day-heading:first-child {
+  margin-top: 0;
+}
+
+.task-day-heading h2 {
+  color: var(--text-main);
+  font-size: 14px;
+  text-transform: capitalize;
+}
+
+.task-day-heading span {
+  color: var(--text-secondary);
+  font-size: 11px;
 }
 
 .task-card {
@@ -616,7 +778,7 @@ onMounted(loadTasks);
 
 .task-title-row h3.completed {
   text-decoration: line-through;
-  color: #aaa39a;
+  color: #77736d;
 }
 
 .priority-badge {
@@ -626,29 +788,36 @@ onMounted(loadTasks);
 }
 
 .priority-badge.high {
-  color: #c86f66;
+  color: #a44f47;
   background: #fff0ed;
 }
 
 .priority-badge.medium {
-  color: #b58b43;
+  color: #8a641e;
   background: #fbf3df;
 }
 
 .priority-badge.low {
-  color: #739b79;
+  color: #4f7655;
   background: #edf5ec;
 }
 
 .task-description {
   font-size: 11px;
-  color: #99928a;
+  color: #77736d;
   margin-top: 9px;
   line-height: 1.5;
 }
 
+.task-supervisor-email {
+  margin-top: 8px;
+  color: #77736d;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
 .task-meta {
-  color: #aaa39a;
+  color: #817a72;
   font-size: 10px;
   margin-top: 12px;
 }
@@ -669,23 +838,23 @@ onMounted(loadTasks);
 }
 
 .edit-button {
-  background: #f2edf9;
-  color: #8d7caf;
+  background: #f1edf8;
+  color: #6e5a92;
 }
 
 .complete-button {
-  background: #eaf3e9;
-  color: #729477;
+  background: #edf5ec;
+  color: #4e7655;
 }
 
 .restore-button {
-  background: #f0ebfa;
-  color: #8d7caf;
+  background: #f1edf8;
+  color: #6e5a92;
 }
 
 .delete-button {
   background: #fff0ed;
-  color: #cb8074;
+  color: #a85e54;
   font-size: 16px !important;
 }
 
@@ -695,7 +864,7 @@ onMounted(loadTasks);
   background: white;
   border: 1px solid #f0ece6;
   border-radius: 13px;
-  color: #aaa39a;
+  color: #77736d;
 }
 
 .empty-icon {
@@ -789,7 +958,7 @@ onMounted(loadTasks);
 }
 
 .form-group label span {
-  color: #aaa39a;
+  color: #817a72;
   font-weight: 400;
 }
 

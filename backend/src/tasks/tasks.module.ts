@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { TasksController } from './tasks.controller';
 import { TasksService } from './tasks.service';
+import { TaskNotificationService } from './task-notification.service';
 
 import { Task } from '../entities/task.entity';
 import { AuthModule } from '../auth/auth.module';
@@ -13,7 +14,7 @@ import { AuthModule } from '../auth/auth.module';
     AuthModule,
   ],
   controllers: [TasksController],
-  providers: [TasksService],
+  providers: [TasksService, TaskNotificationService],
   exports: [TasksService],
 })
 export class TasksModule {}

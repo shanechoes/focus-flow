@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";
+import { AxiosError } from "axios";
 import api from "../services/api";
 
 import {
@@ -25,12 +26,41 @@ interface PomodoroSession {
 
 const route = useRoute();
 
+const sidebarProfilePhotoUrl = ref<string | null>(null);
+let isLayoutMounted = false;
+
+const releaseSidebarProfilePhotoUrl = () => {
+  if (sidebarProfilePhotoUrl.value) {
+    URL.revokeObjectURL(sidebarProfilePhotoUrl.value);
+    sidebarProfilePhotoUrl.value = null;
+  }
+};
+
+const loadSidebarProfilePhoto = async () => {
+  try {
+    const response = await api.get("/users/profile/photo", {
+      params: { _: Date.now() },
+      responseType: "blob",
+    });
+
+    if (!isLayoutMounted) return;
+
+    const nextPhotoUrl = URL.createObjectURL(response.data);
+    releaseSidebarProfilePhotoUrl();
+    sidebarProfilePhotoUrl.value = nextPhotoUrl;
+  } catch (error) {
+    if (error instanceof AxiosError && error.response?.status === 404) {
+      releaseSidebarProfilePhotoUrl();
+      return;
+    }
+
+    console.error("Gagal mengambil foto profil sidebar:", error);
+  }
+};
+
 // Menerapkan tema ke seluruh aplikasi
 const applyTheme = (theme: Theme) => {
-  document.documentElement.classList.remove(
-    "light-theme",
-    "dark-theme",
-  );
+  document.documentElement.classList.remove("light-theme", "dark-theme");
 
   document.documentElement.classList.add(
     theme === "Dark" ? "dark-theme" : "light-theme",
@@ -326,6 +356,10 @@ const unlockTimerSound = () => {
 };
 
 onMounted(async () => {
+  isLayoutMounted = true;
+  window.addEventListener("profile-photo-updated", loadSidebarProfilePhoto);
+  void loadSidebarProfilePhoto();
+
   applyTheme("Light");
   await loadAppTheme();
 
@@ -341,6 +375,10 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  isLayoutMounted = false;
+  window.removeEventListener("profile-photo-updated", loadSidebarProfilePhoto);
+  releaseSidebarProfilePhotoUrl();
+
   window.removeEventListener("pointerdown", unlockTimerSound);
   window.removeEventListener("keydown", unlockTimerSound);
 
@@ -395,20 +433,23 @@ onUnmounted(() => {
           Settings
         </RouterLink>
 
-        <div class="nav-item">
-          <span>◎</span>
+        <RouterLink to="/dashboard/profile" class="nav-item profile-nav-item">
+          <img
+            v-if="sidebarProfilePhotoUrl"
+            class="profile-nav-avatar"
+            :src="sidebarProfilePhotoUrl"
+            alt=""
+          />
+          <span v-else>◎</span>
           Profile
-        </div>
+        </RouterLink>
       </div>
     </aside>
 
-    <!-- AREA KONTEN -->
     <main class="workspace">
       <RouterView />
     </main>
 
-    <!-- PANEL POMODORO KEDUA -->
-    <!-- Hanya tampil selain halaman Timer -->
     <aside v-if="!isTimerPage" class="pomodoro-panel">
       <div class="panel-heading">
         <span>FOCUS TIMER</span>
@@ -583,6 +624,20 @@ onUnmounted(() => {
 
 .nav-item span {
   font-size: 18px;
+}
+
+.profile-nav-avatar {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-nav-item {
+  padding-top: 14px;
+  padding-bottom: 14px;
+  font-size: 14px;
 }
 
 .nav-item.router-link-active {

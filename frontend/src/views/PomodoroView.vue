@@ -715,7 +715,7 @@ onUnmounted(() => {
 }
 
 .eyebrow {
-  color: #d58d7e;
+  color: #9d584e;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -727,7 +727,7 @@ onUnmounted(() => {
 }
 
 .subtitle {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 11px;
   margin-top: 8px;
 }
@@ -749,7 +749,7 @@ onUnmounted(() => {
 }
 
 .mode-label {
-  color: #d58d7e;
+  color: #9d584e;
   font-size: 12px;
   font-weight: 600;
 }
@@ -764,7 +764,7 @@ onUnmounted(() => {
 }
 
 .timer-description {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 11px;
 }
 
@@ -801,18 +801,18 @@ onUnmounted(() => {
 }
 
 .primary-button {
-  background: #e99b8b;
+  background: #ad665b;
   color: white;
 }
 
 .secondary-button {
   background: #eaf3e9;
-  color: #729477;
+  color: #4e7655;
 }
 
 .interrupt-button {
   background: #fff0ed;
-  color: #c86f66;
+  color: #a44f47;
 }
 
 .timer-buttons button:disabled {
@@ -823,7 +823,7 @@ onUnmounted(() => {
 .task-caption {
   margin-top: 22px;
   font-size: 10px;
-  color: #aaa39a;
+  color: #77736d;
 }
 
 .mode-section {
@@ -835,7 +835,7 @@ onUnmounted(() => {
 }
 
 .mode-section > p {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 11px;
   margin-top: 6px;
 }
@@ -879,12 +879,12 @@ onUnmounted(() => {
 }
 
 .mode-card > span:last-child {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 9px;
 }
 
 .mode-card small {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 9px;
   line-height: 1.4;
 }
@@ -914,7 +914,7 @@ onUnmounted(() => {
 }
 
 .task-selection p {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 10px;
   margin-top: 9px;
 }
@@ -935,7 +935,7 @@ onUnmounted(() => {
 
 .session-info span {
   display: block;
-  color: #aaa39a;
+  color: #77736d;
   font-size: 10px;
 }
 
@@ -956,7 +956,7 @@ onUnmounted(() => {
 
 .message {
   text-align: center;
-  color: #aaa39a;
+  color: #77736d;
 }
 
 .error-message {
@@ -971,7 +971,7 @@ onUnmounted(() => {
 
 .success-message {
   background: #edf5ec;
-  color: #729477;
+  color: #4e7655;
 }
 
 @media (max-width: 600px) {

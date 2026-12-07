@@ -673,7 +673,7 @@ onMounted(() => {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
-  color: #d58d7e;
+  color: #9d584e;
   margin-bottom: 10px;
 }
 
@@ -683,7 +683,7 @@ onMounted(() => {
 }
 
 .subtitle {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 12px;
   margin-top: 8px;
 }
@@ -725,7 +725,7 @@ onMounted(() => {
 }
 
 .section-heading span {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 10px;
 }
 
@@ -740,12 +740,12 @@ onMounted(() => {
 
 .purple {
   background: #f0ebfa;
-  color: #9885bd;
+  color: #6e5a92;
 }
 
 .yellow {
   background: #fbf2dc;
-  color: #c49d4c;
+  color: #8a641e;
 }
 
 .setting-group {
@@ -769,7 +769,7 @@ onMounted(() => {
 
 .setting-title > span {
   font-size: 10px;
-  color: #aaa39a;
+  color: #77736d;
 }
 
 .preset-grid {
@@ -814,12 +814,12 @@ onMounted(() => {
 
 .preset-description {
   font-size: 9px;
-  color: #aaa39a;
+  color: #77736d;
 }
 
 .selected-label {
   font-size: 9px;
-  color: #ce8d7f;
+  color: #9d584e;
   font-weight: 700;
 }
 
@@ -883,19 +883,19 @@ onMounted(() => {
 }
 
 .duration-input span {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 10px;
 }
 
 .duration-card small {
   display: block;
   margin-top: 9px;
-  color: #aaa39a;
+  color: #77736d;
   font-size: 9px;
 }
 
 .field-description {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 10px;
   margin: -5px 0 13px;
 }
@@ -929,7 +929,7 @@ onMounted(() => {
 }
 
 .interval-control span {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 10px;
 }
 
@@ -944,13 +944,13 @@ onMounted(() => {
 }
 
 .section-footer > span {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 10px;
 }
 
 .save-button {
   border: none;
-  background: #df9b8d;
+  background: #ad665b;
   color: white;
   padding: 11px 17px;
   border-radius: 9px;
@@ -961,7 +961,7 @@ onMounted(() => {
 }
 
 .save-button:hover {
-  background: #d58d7e;
+  background: #9d584e;
 }
 
 .save-button:disabled {
@@ -993,7 +993,7 @@ onMounted(() => {
 }
 
 .theme-card small {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 9px;
 }
 
@@ -1060,7 +1060,7 @@ onMounted(() => {
 
 .message {
   text-align: center;
-  color: #aaa39a;
+  color: #77736d;
 }
 
 .error-message {
@@ -1070,7 +1070,7 @@ onMounted(() => {
 
 .success-message {
   background: #edf6ed;
-  color: #668d69;
+  color: #4f7655;
 }
 
 /* SOUND SETTINGS */
@@ -1097,7 +1097,7 @@ onMounted(() => {
 }
 
 .sound-info span {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 10px;
 }
 
@@ -1161,7 +1161,7 @@ onMounted(() => {
 }
 
 .volume-heading strong {
-  color: #d58d7e;
+  color: #9d584e;
   font-size: 12px;
 }
 
@@ -1179,7 +1179,7 @@ onMounted(() => {
 .volume-labels {
   display: flex;
   justify-content: space-between;
-  color: #aaa39a;
+  color: #77736d;
   font-size: 9px;
   margin-top: 5px;
 }
@@ -1203,7 +1203,7 @@ onMounted(() => {
 }
 
 .sound-test-area p {
-  color: #aaa39a;
+  color: #77736d;
   font-size: 10px;
   margin-top: 6px;
 }
@@ -1211,7 +1211,7 @@ onMounted(() => {
 .test-sound-button {
   border: 1px solid #e9c4ba;
   background: white;
-  color: #c98577;
+  color: #9d584e;
   padding: 10px 13px;
   border-radius: 9px;
   font-size: 10px;

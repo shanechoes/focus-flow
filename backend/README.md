@@ -31,6 +31,27 @@
 $ npm install
 ```
 
+## Task supervisor email notifications
+
+Apply the SQL migration in `migrations/2026-12-07-add-supervisor-email-to-tasks.sql`
+to the existing MySQL database before restarting the backend.
+
+Configure SMTP in the backend environment before expecting completion emails:
+
+```env
+SMTP_HOST=your-smtp-host
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your-smtp-username
+SMTP_PASS=your-smtp-password
+SMTP_FROM=FocusFlow <your-sender-address>
+```
+
+`SMTP_FROM` is optional and defaults to `SMTP_USER`. A notification is sent to
+the task's supervisor email when the task is first marked complete. If SMTP
+delivery fails, the task remains completed and the API reports the notification
+failure.
+
 ## Compile and run the project
 
 ```bash

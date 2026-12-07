@@ -1,4 +1,5 @@
 import {
+  Logger,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -14,12 +15,19 @@ import {
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { GetTasksQueryDto } from './dto/get-tasks-query.dto';
+import {
+  TaskEmailConfigurationError,
+  TaskNotificationService,
+} from './task-notification.service';
 
 @Injectable()
 export class TasksService {
+  private readonly logger = new Logger(TasksService.name);
+
   constructor(
     @InjectRepository(Task)
     private readonly taskRepository: Repository<Task>,
+    private readonly taskNotificationService: TaskNotificationService,
   ) {}
 
   // 1. Mengambil daftar tugas
@@ -102,13 +110,47 @@ export class TasksService {
   }
 
   // 5. Menyelesaikan tugas
-  async complete(id: number, userId: number) {
+  async complete(id: number, userId: number, employeeEmail: string) {
     const task = await this.findOne(id, userId);
+    const shouldNotifySupervisor =
+      task.status !== TaskStatus.COMPLETED && Boolean(task.supervisorEmail);
 
     task.status = TaskStatus.COMPLETED;
     task.completedAt = new Date();
 
-    return this.taskRepository.save(task);
+    const completedTask = await this.taskRepository.save(task);
+    let notification: {
+      status: 'sent' | 'failed' | 'skipped';
+      message?: string;
+    } = { status: 'skipped' };
+
+    if (shouldNotifySupervisor) {
+      try {
+        await this.taskNotificationService.sendTaskCompletedNotification(
+          completedTask,
+          employeeEmail,
+        );
+        notification = { status: 'sent' };
+      } catch (error) {
+        this.logger.error(
+          `Task ${completedTask.id} was completed but the supervisor email could not be sent.`,
+          error instanceof Error ? error.stack : undefined,
+        );
+
+        notification = {
+          status: 'failed',
+          message:
+            error instanceof TaskEmailConfigurationError
+              ? error.message
+              : 'Tugas selesai, tetapi email pemberitahuan gagal dikirim. Periksa konfigurasi SMTP backend.',
+        };
+      }
+    }
+
+    return {
+      ...completedTask,
+      notification,
+    };
   }
 
   // 6. Mengembalikan tugas ke Pending

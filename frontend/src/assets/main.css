@@ -1,0 +1,77 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* RESET */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* LIGHT THEME */
+:root,
+.light-theme {
+  color-scheme: light;
+
+  --bg-main: #faf9f6;
+  --bg-card: #ffffff;
+  --bg-soft: #faf6f2;
+  --bg-accent: #fff0ed;
+
+  --text-main: #37352f;
+  --text-secondary: #77736d;
+  --text-muted: #aaa39a;
+
+  --border-color: #eeeae4;
+  --accent-color: #df9b8d;
+  --accent-hover: #d58d7e;
+
+  --input-bg: #ffffff;
+}
+
+/* DARK THEME */
+.dark-theme {
+  color-scheme: dark;
+
+  --bg-main: #20212b;
+  --bg-card: #292a36;
+  --bg-soft: #30313e;
+  --bg-accent: #40313a;
+
+  --text-main: #f1eee9;
+  --text-secondary: #c4bfba;
+  --text-muted: #aaa7b2;
+
+  --border-color: #3b3c49;
+  --accent-color: #df9b8d;
+  --accent-hover: #e9aa9d;
+
+  --input-bg: #30313e;
+}
+
+/* BODY */
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+/* FORM ELEMENTS */
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+input,
+textarea,
+select {
+  color: var(--text-main);
+}

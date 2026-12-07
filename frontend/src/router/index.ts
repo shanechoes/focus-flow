@@ -1,0 +1,83 @@
+import "vue-router";
+
+declare module "vue-router" {
+  interface RouteMeta {
+    requiresAuth?: boolean;
+    guestOnly?: boolean;
+  }
+}
+
+import { createRouter, createWebHistory } from "vue-router";
+import LoginView from "../views/LoginView.vue";
+import RegisterView from "../views/RegisterView.vue";
+import DashboardView from "../views/DashboardView.vue";
+import AppLayout from "../layouts/AppLayout.vue";
+import TasksView from "../views/TasksView.vue";
+import PomodoroView from "../views/PomodoroView.vue";
+import SettingsView from "../views/SettingsView.vue";
+
+const router = createRouter({
+  history: createWebHistory(),
+
+  routes: [
+    {
+      path: "/",
+      redirect: "/login",
+    },
+    {
+      path: "/login",
+      name: "login",
+      component: LoginView,
+      meta: { guestOnly: true },
+    },
+    {
+      path: "/register",
+      name: "register",
+      component: RegisterView,
+      meta: { guestOnly: true },
+    },
+    {
+      path: "/dashboard",
+      component: AppLayout,
+      meta: { requiresAuth: true },
+      children: [
+        {
+          path: "",
+          name: "dashboard",
+          component: DashboardView,
+        },
+        {
+          path: "tasks",
+          name: "tasks",
+          component: TasksView,
+        },
+        {
+          path: "timer",
+          name: "timer",
+          component: PomodoroView,
+        },
+        {
+          path: "settings",
+          name: "settings",
+          component: SettingsView,
+        },
+      ],
+    },
+  ],
+});
+
+router.beforeEach((to) => {
+  const token = localStorage.getItem("access_token");
+
+  if (to.meta.requiresAuth && !token) {
+    return { name: "login" };
+  }
+
+  if (to.meta.guestOnly && token) {
+    return { name: "dashboard" };
+  }
+
+  return true;
+});
+
+export default router;

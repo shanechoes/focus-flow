@@ -94,6 +94,7 @@ onMounted(loadDashboard);
     </div>
 
     <template v-else>
+      <!-- KARTU SAMBUTAN "WELCOME BACK!" DI SINI -->
       <section class="welcome-card">
         <div>
           <p>WELCOME BACK!</p>
@@ -212,32 +213,35 @@ onMounted(loadDashboard);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
-  color: #d58d7e;
+  color: var(--accent-color, #d58d7e);
   margin-bottom: 10px;
 }
 
 .dashboard-header h1 {
   font-size: 28px;
   font-weight: 700;
+  color: var(--text-main);
 }
 
 .subtitle {
-  color: #aaa39a;
+  color: var(--text-secondary, #aaa39a);
   font-size: 12px;
   margin-top: 8px;
 }
 
 .refresh-button {
-  border: 1px solid #eee5df;
-  background: white;
-  color: #77736d;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
   padding: 10px 14px;
   border-radius: 9px;
   font-size: 11px;
+  cursor: pointer;
 }
 
 .welcome-card {
   background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 16px;
   padding: 25px;
   display: flex;
@@ -247,7 +251,7 @@ onMounted(loadDashboard);
 }
 
 .welcome-card p {
-  color: #c58e77;
+  color: var(--accent-color, #c58e77);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -256,11 +260,12 @@ onMounted(loadDashboard);
 .welcome-card h2 {
   font-size: 21px;
   margin: 12px 0 7px;
+  color: var(--text-main);
 }
 
 .welcome-card span {
   font-size: 11px;
-  color: #9b8175;
+  color: var(--text-muted, #9b8175);
 }
 
 .welcome-decoration {
@@ -282,10 +287,11 @@ onMounted(loadDashboard);
 .section-heading h2 {
   font-size: 16px;
   margin-bottom: 5px;
+  color: var(--text-main);
 }
 
 .section-heading span {
-  color: #aaa39a;
+  color: var(--text-secondary, #aaa39a);
   font-size: 10px;
 }
 
@@ -313,37 +319,38 @@ onMounted(loadDashboard);
 }
 
 .peach {
-  background: #fff0e9;
+  background: var(--bg-soft);
   color: #d58d7e;
 }
 
 .green {
-  background: #eaf3e9;
+  background: var(--bg-soft);
   color: #78a17b;
 }
 
 .purple {
-  background: #f0ebfa;
+  background: var(--bg-soft);
   color: #9885bd;
 }
 
 .yellow {
-  background: #fbf2dc;
+  background: var(--bg-soft);
   color: #c49d4c;
 }
 
 .stat-card p {
-  color: #99928a;
+  color: var(--text-secondary, #99928a);
   font-size: 10px;
 }
 
 .stat-card h3 {
   font-size: 25px;
   margin: 8px 0;
+  color: var(--text-main);
 }
 
 .stat-card span {
-  color: #aaa39a;
+  color: var(--text-muted, #aaa39a);
   font-size: 9px;
 }
 
@@ -360,8 +367,8 @@ onMounted(loadDashboard);
 }
 
 .period-label {
-  background: #fff2ed;
-  color: #cf8c7e !important;
+  background: var(--bg-soft, #fff2ed);
+  color: var(--accent-color, #cf8c7e) !important;
   padding: 7px 9px;
   border-radius: 7px;
   font-weight: 600;
@@ -385,7 +392,7 @@ onMounted(loadDashboard);
 .activity-date,
 .activity-value {
   font-size: 10px;
-  color: #99928a;
+  color: var(--text-secondary, #99928a);
 }
 
 .activity-value {
@@ -401,7 +408,7 @@ onMounted(loadDashboard);
 
 .activity-bar {
   height: 100%;
-  background: #e99b8b;
+  background: var(--accent-color, #e99b8b);
   border-radius: 20px;
 }
 
@@ -409,26 +416,28 @@ onMounted(loadDashboard);
 .message {
   padding: 35px 10px;
   text-align: center;
-  color: #aaa39a;
+  color: var(--text-secondary, #aaa39a);
   font-size: 12px;
 }
 
 .error-message {
-  background: #fff0ed;
+  background: var(--bg-soft);
   color: #b75d51;
   border-radius: 10px;
   padding: 18px;
   font-size: 12px;
+  border: 1px solid var(--border-color);
 }
 
 .error-message button {
   display: block;
   margin-top: 12px;
   padding: 8px 12px;
-  border: none;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
-  background: white;
-  color: #b75d51;
+  background: var(--bg-card);
+  color: var(--text-main);
+  cursor: pointer;
 }
 
 @media (max-width: 600px) {

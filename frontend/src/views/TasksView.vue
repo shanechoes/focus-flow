@@ -499,7 +499,7 @@ onMounted(loadTasks);
 }
 
 .eyebrow {
-  color: #d58d7e;
+  color: var(--accent-color, #d58d7e);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -508,11 +508,12 @@ onMounted(loadTasks);
 
 .page-header h1 {
   font-size: 27px;
+  color: var(--text-main);
 }
 
 .subtitle {
   font-size: 11px;
-  color: #aaa39a;
+  color: var(--text-secondary, #aaa39a);
   margin-top: 8px;
 }
 
@@ -521,7 +522,7 @@ onMounted(loadTasks);
   border: none;
   border-radius: 9px;
   padding: 11px 15px;
-  background: #e99b8b;
+  background: var(--accent-color, #e99b8b);
   color: white;
   font-size: 11px;
   cursor: pointer;
@@ -535,15 +536,15 @@ onMounted(loadTasks);
 }
 
 .task-summary div {
-  background: white;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   padding: 16px;
   border-radius: 12px;
 }
 
 .task-summary span {
   display: block;
-  color: #aaa39a;
+  color: var(--text-secondary, #aaa39a);
   font-size: 10px;
 }
 
@@ -551,12 +552,13 @@ onMounted(loadTasks);
   display: block;
   font-size: 24px;
   margin-top: 9px;
+  color: var(--text-main);
 }
 
 .task-tabs {
   display: flex;
   gap: 22px;
-  border-bottom: 1px solid #eeeae4;
+  border-bottom: 1px solid var(--border-color);
   margin-bottom: 20px;
 }
 
@@ -564,16 +566,16 @@ onMounted(loadTasks);
   background: none;
   border: none;
   padding: 12px 2px;
-  color: #aaa39a;
+  color: var(--text-secondary, #aaa39a);
   font-size: 12px;
   border-bottom: 2px solid transparent;
   cursor: pointer;
 }
 
 .task-tabs button.selected {
-  color: #d58d7e;
+  color: var(--accent-color, #d58d7e);
   font-weight: 600;
-  border-bottom-color: #e99b8b;
+  border-bottom-color: var(--accent-color, #e99b8b);
 }
 
 .task-tabs span {
@@ -588,8 +590,8 @@ onMounted(loadTasks);
 }
 
 .task-card {
-  background: white;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 17px;
   display: flex;
@@ -612,11 +614,12 @@ onMounted(loadTasks);
 .task-title-row h3 {
   font-size: 13px;
   overflow-wrap: anywhere;
+  color: var(--text-main);
 }
 
 .task-title-row h3.completed {
   text-decoration: line-through;
-  color: #aaa39a;
+  color: var(--text-muted, #aaa39a);
 }
 
 .priority-badge {
@@ -627,28 +630,28 @@ onMounted(loadTasks);
 
 .priority-badge.high {
   color: #c86f66;
-  background: #fff0ed;
+  background: var(--bg-soft);
 }
 
 .priority-badge.medium {
   color: #b58b43;
-  background: #fbf3df;
+  background: var(--bg-soft);
 }
 
 .priority-badge.low {
   color: #739b79;
-  background: #edf5ec;
+  background: var(--bg-soft);
 }
 
 .task-description {
   font-size: 11px;
-  color: #99928a;
+  color: var(--text-secondary, #99928a);
   margin-top: 9px;
   line-height: 1.5;
 }
 
 .task-meta {
-  color: #aaa39a;
+  color: var(--text-muted, #aaa39a);
   font-size: 10px;
   margin-top: 12px;
 }
@@ -669,22 +672,22 @@ onMounted(loadTasks);
 }
 
 .edit-button {
-  background: #f2edf9;
+  background: var(--bg-soft);
   color: #8d7caf;
 }
 
 .complete-button {
-  background: #eaf3e9;
+  background: var(--bg-soft);
   color: #729477;
 }
 
 .restore-button {
-  background: #f0ebfa;
+  background: var(--bg-soft);
   color: #8d7caf;
 }
 
 .delete-button {
-  background: #fff0ed;
+  background: var(--bg-soft);
   color: #cb8074;
   font-size: 16px !important;
 }
@@ -692,10 +695,10 @@ onMounted(loadTasks);
 .empty-state {
   text-align: center;
   padding: 55px 15px;
-  background: white;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 13px;
-  color: #aaa39a;
+  color: var(--text-secondary, #aaa39a);
 }
 
 .empty-icon {
@@ -704,30 +707,34 @@ onMounted(loadTasks);
 }
 
 .empty-state h3 {
-  color: #57524c;
+  color: var(--text-main);
   font-size: 14px;
   margin-bottom: 8px;
 }
 
 .empty-state p {
   font-size: 11px;
+  color: var(--text-secondary, #aaa39a);
 }
 
 .error-state {
-  background: #fff0ed;
+  background: var(--bg-soft);
   color: #b75d51;
   padding: 18px;
   border-radius: 10px;
   font-size: 12px;
+  border: 1px solid var(--border-color);
 }
 
 .error-state button {
   display: block;
   margin-top: 12px;
   padding: 8px 12px;
-  border: none;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   cursor: pointer;
+  background: var(--bg-card);
+  color: var(--text-main);
 }
 
 /* MODAL */
@@ -735,7 +742,7 @@ onMounted(loadTasks);
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(45, 39, 35, 0.35);
+  background: rgba(45, 39, 35, 0.65);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -743,14 +750,15 @@ onMounted(loadTasks);
 }
 
 .task-modal {
-  background: white;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   width: 100%;
   max-width: 480px;
   border-radius: 17px;
   padding: 25px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.3);
 }
 
 .modal-header {
@@ -762,12 +770,13 @@ onMounted(loadTasks);
 
 .modal-header h2 {
   font-size: 21px;
+  color: var(--text-main);
 }
 
 .close-button {
-  border: none;
-  background: #f7f3ef;
-  color: #77736d;
+  border: 1px solid var(--border-color);
+  background: var(--bg-soft);
+  color: var(--text-main);
   width: 30px;
   height: 30px;
   border-radius: 50%;
@@ -783,13 +792,13 @@ onMounted(loadTasks);
 }
 
 .form-group label {
-  color: #57524c;
+  color: var(--text-main);
   font-size: 11px;
   font-weight: 600;
 }
 
 .form-group label span {
-  color: #aaa39a;
+  color: var(--text-secondary, #aaa39a);
   font-weight: 400;
 }
 
@@ -797,19 +806,19 @@ onMounted(loadTasks);
 .form-group textarea,
 .form-group select {
   width: 100%;
-  border: 1px solid #eee8e2;
-  background: #fdfcfb;
+  border: 1px solid var(--border-color);
+  background: var(--bg-main);
   border-radius: 8px;
   padding: 12px;
   font-size: 11px;
-  color: #57524c;
+  color: var(--text-main);
   outline: none;
 }
 
 .form-group input:focus,
 .form-group textarea:focus,
 .form-group select:focus {
-  border-color: #e99b8b;
+  border-color: var(--accent-color, #e99b8b);
 }
 
 .form-group textarea {
@@ -817,12 +826,13 @@ onMounted(loadTasks);
 }
 
 .form-error {
-  background: #fff0ed;
+  background: var(--bg-soft);
   color: #b75d51;
   padding: 10px;
   border-radius: 7px;
   font-size: 11px;
   margin-bottom: 15px;
+  border: 1px solid var(--border-color);
 }
 
 .modal-actions {
@@ -833,9 +843,9 @@ onMounted(loadTasks);
 }
 
 .cancel-button {
-  border: 1px solid #eee8e2;
-  background: white;
-  color: #77736d;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-main);
   border-radius: 8px;
   padding: 11px 15px;
   font-size: 11px;

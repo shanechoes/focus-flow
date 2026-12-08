@@ -2,6 +2,8 @@
 import { computed, ref, onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import api from "../services/api";
+import { useMusicStore } from "../stores/music";
+import GlobalMusicPlayer from "../components/GlobalMusicPlayer.vue";
 
 import {
   prepareTimerSound,
@@ -25,12 +27,15 @@ interface PomodoroSession {
 
 const route = useRoute();
 
+const musicStore = useMusicStore();
+
+const currentMusic = computed(() => musicStore.currentMusic);
+
+const isMusicPlaying = computed(() => musicStore.isPlaying);
+
 // Menerapkan tema ke seluruh aplikasi
 const applyTheme = (theme: Theme) => {
-  document.documentElement.classList.remove(
-    "light-theme",
-    "dark-theme",
-  );
+  document.documentElement.classList.remove("light-theme", "dark-theme");
 
   document.documentElement.classList.add(
     theme === "Dark" ? "dark-theme" : "light-theme",
@@ -383,10 +388,10 @@ onUnmounted(() => {
           Timer
         </RouterLink>
 
-        <div class="nav-item">
+        <RouterLink to="/dashboard/music" class="nav-item">
           <span>♫</span>
           Music
-        </div>
+        </RouterLink>
       </div>
 
       <div class="sidebar-bottom">
@@ -483,29 +488,8 @@ onUnmounted(() => {
         <p class="quote-author">— FocusFlow</p>
       </section>
 
-      <section class="music-card">
-        <p class="card-label">NOW PLAYING</p>
-
-        <div class="album-art">♫</div>
-
-        <h3>Lofi Beats</h3>
-        <p class="music-artist">FocusFlow Playlist</p>
-
-        <div class="music-progress">
-          <div></div>
-        </div>
-
-        <div class="music-time">
-          <span>0:00</span>
-          <span>0:00</span>
-        </div>
-
-        <div class="music-controls">
-          <span>◀</span>
-          <span class="play-button">▶</span>
-          <span>▶</span>
-        </div>
-      </section>
+      <!-- Kartu Musik -->
+      <GlobalMusicPlayer />
     </aside>
   </div>
 </template>
@@ -769,8 +753,60 @@ a {
   background: var(--bg-soft);
   display: grid;
   place-items: center;
+  overflow: hidden;
   font-size: 45px;
   color: var(--accent-hover);
+}
+
+.album-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.now-playing-title {
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.music-artist {
+  color: var(--text-muted);
+  font-size: 10px;
+  margin-top: 5px;
+  overflow-wrap: anywhere;
+}
+
+.music-source {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--bg-accent);
+  color: var(--accent-color);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.music-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 18px;
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.status-indicator {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.status-indicator.playing {
+  background: #78a17b;
 }
 
 .music-card h3 {

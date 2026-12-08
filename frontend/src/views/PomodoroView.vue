@@ -2,14 +2,14 @@
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import api from "../services/api";
 
-// import {
-//   prepareTimerSound,
-//   playTimerTransitionSound,
-// } from "../utils/timerSound";
+import {
+  prepareTimerSound,
+  playTimerTransitionSound,
+} from "../utils/timerSound";
 
 type SessionType = "Focus" | "Short Break" | "Long Break";
 type SessionStatus = "Running" | "Paused" | "Completed" | "Interrupted";
-type PresetName = "Pomodoro" | "Reading" | "Sprint";
+type PresetName = "Pomodoro" | "Reading" | "Sprint" | "Custom";
 
 interface Task {
   id: number;
@@ -71,6 +71,18 @@ const presets: Array<{
     sessionsBeforeLongBreak: 4,
   },
 ];
+
+const presetOptions = computed(() => [
+  ...presets,
+  {
+    name: "Custom" as PresetName,
+    icon: "⚙️",
+    focus: settings.value.focusDuration,
+    shortBreak: settings.value.shortBreakDuration,
+    longBreak: settings.value.longBreakDuration,
+    sessionsBeforeLongBreak: settings.value.sessionsBeforeLongBreak,
+  },
+]);
 
 const tasks = ref<Task[]>([]);
 const settings = ref<TimerSettings>({
@@ -291,6 +303,14 @@ const processCompletedSession = async (
         : "Short Break"
       : "Focus";
 
+  // Putar suara setiap kali terjadi pergantian sesi otomatis
+  try {
+    await prepareTimerSound();
+    await playTimerTransitionSound();
+  } catch (error) {
+    console.error("Gagal memutar suara transisi:", error);
+  }
+
   await startNextSession(nextType);
 };
 
@@ -491,8 +511,9 @@ const selectPreset = async (presetName: PresetName) => {
     activeSession.value ||
     actionLoading.value ||
     settings.value.timerPreset === presetName
-  )
+  ) {
     return;
+  }
 
   try {
     actionLoading.value = true;
@@ -502,22 +523,42 @@ const selectPreset = async (presetName: PresetName) => {
     const response = await api.patch("/pomodoro/settings", {
       timerPreset: presetName,
     });
+
     const data = response.data.settings ?? response.data;
-    const preset = presets.find((item) => item.name === presetName)!;
+
+    const preset = presets.find(
+      (item) => item.name === presetName,
+    );
 
     settings.value = {
       timerPreset: data.timerPreset ?? presetName,
-      focusDuration: data.focusDuration ?? preset.focus,
-      shortBreakDuration: data.shortBreakDuration ?? preset.shortBreak,
-      longBreakDuration: data.longBreakDuration ?? preset.longBreak,
+
+      focusDuration:
+        data.focusDuration ??
+        preset?.focus ??
+        settings.value.focusDuration,
+
+      shortBreakDuration:
+        data.shortBreakDuration ??
+        preset?.shortBreak ??
+        settings.value.shortBreakDuration,
+
+      longBreakDuration:
+        data.longBreakDuration ??
+        preset?.longBreak ??
+        settings.value.longBreakDuration,
+
       sessionsBeforeLongBreak:
-        data.sessionsBeforeLongBreak ?? preset.sessionsBeforeLongBreak,
+        data.sessionsBeforeLongBreak ??
+        preset?.sessionsBeforeLongBreak ??
+        settings.value.sessionsBeforeLongBreak,
     };
 
     successMessage.value = `${presetName} preset selected.`;
   } catch (error: any) {
     errorMessage.value =
-      error.response?.data?.message ?? "Failed to change timer preset.";
+      error.response?.data?.message ??
+      "Failed to change timer preset.";
   } finally {
     actionLoading.value = false;
   }
@@ -651,7 +692,7 @@ onUnmounted(() => {
 
         <div class="mode-grid">
           <button
-            v-for="preset in presets"
+            v-for="preset in presetOptions"
             :key="preset.name"
             class="mode-card"
             :class="{ selected: settings.timerPreset === preset.name }"
@@ -844,7 +885,7 @@ onUnmounted(() => {
 
 .mode-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-top: 17px;
 }

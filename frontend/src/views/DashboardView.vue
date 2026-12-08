@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import api from '../services/api';
+import { useMotivationStore } from '../stores/motivation';
 
 interface DashboardData {
   tasks?: {
@@ -29,6 +30,7 @@ const errorMessage = ref('');
 
 const dashboard = ref<DashboardData>({});
 const weeklyStatistics = ref<StatisticsData>({});
+const motivationStore = useMotivationStore();
 
 const loadDashboard = async () => {
   try {
@@ -98,8 +100,18 @@ onMounted(loadDashboard);
       <section class="welcome-card">
         <div>
           <p>WELCOME BACK!</p>
-          <h2>Make today count ✨</h2>
-          <span>Small progress is still progress.</span>
+          <h2>
+            {{ motivationStore.dailyMotivation?.motivation.quote ?? 'Make today count ✨' }}
+          </h2>
+          <span v-if="motivationStore.dailyMotivation?.motivation.author">
+            — {{ motivationStore.dailyMotivation.motivation.author }}
+          </span>
+          <span v-else-if="motivationStore.errorMessage">
+            {{ motivationStore.errorMessage }}
+          </span>
+          <span v-else-if="!motivationStore.dailyMotivation">
+            Memuat motivasi harian...
+          </span>
         </div>
         <div class="welcome-decoration">🍅</div>
       </section>
@@ -214,11 +226,7 @@ onMounted(loadDashboard);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
-<<<<<<< HEAD
-  color: var(--accent-color, #d58d7e);
-=======
   color: var(--accent-color);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
   margin-bottom: 10px;
 }
 
@@ -229,11 +237,7 @@ onMounted(loadDashboard);
 }
 
 .subtitle {
-<<<<<<< HEAD
-  color: var(--text-secondary, #aaa39a);
-=======
   color: var(--text-muted);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
   font-size: 12px;
   margin-top: 8px;
 }
@@ -260,11 +264,7 @@ onMounted(loadDashboard);
 }
 
 .welcome-card p {
-<<<<<<< HEAD
-  color: var(--accent-color, #c58e77);
-=======
   color: var(--accent-color);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -279,11 +279,7 @@ onMounted(loadDashboard);
 
 .welcome-card span {
   font-size: 11px;
-<<<<<<< HEAD
-  color: var(--text-muted, #9b8175);
-=======
   color: var(--text-secondary);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
 }
 
 .welcome-decoration {
@@ -310,11 +306,7 @@ onMounted(loadDashboard);
 }
 
 .section-heading span {
-<<<<<<< HEAD
-  color: var(--text-secondary, #aaa39a);
-=======
   color: var(--text-muted);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
   font-size: 10px;
 }
 
@@ -342,13 +334,8 @@ onMounted(loadDashboard);
 }
 
 .peach {
-<<<<<<< HEAD
-  background: var(--bg-soft);
-  color: #d58d7e;
-=======
   background: var(--bg-accent);
   color: var(--accent-color);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
 }
 
 .green {
@@ -367,11 +354,7 @@ onMounted(loadDashboard);
 }
 
 .stat-card p {
-<<<<<<< HEAD
-  color: var(--text-secondary, #99928a);
-=======
   color: var(--text-secondary);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
   font-size: 10px;
 }
 
@@ -383,11 +366,7 @@ onMounted(loadDashboard);
 }
 
 .stat-card span {
-<<<<<<< HEAD
-  color: var(--text-muted, #aaa39a);
-=======
   color: var(--text-muted);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
   font-size: 9px;
 }
 
@@ -404,13 +383,8 @@ onMounted(loadDashboard);
 }
 
 .period-label {
-<<<<<<< HEAD
-  background: var(--bg-soft, #fff2ed);
-  color: var(--accent-color, #cf8c7e) !important;
-=======
   background: var(--bg-accent);
   color: var(--accent-color) !important;
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
   padding: 7px 9px;
   border-radius: 7px;
   font-weight: 600;
@@ -434,11 +408,7 @@ onMounted(loadDashboard);
 .activity-date,
 .activity-value {
   font-size: 10px;
-<<<<<<< HEAD
   color: var(--text-secondary, #99928a);
-=======
-  color: var(--text-secondary);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
 }
 
 .activity-value {
@@ -454,11 +424,7 @@ onMounted(loadDashboard);
 
 .activity-bar {
   height: 100%;
-<<<<<<< HEAD
   background: var(--accent-color, #e99b8b);
-=======
-  background: var(--accent-color);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
   border-radius: 20px;
 }
 
@@ -466,11 +432,7 @@ onMounted(loadDashboard);
 .message {
   padding: 35px 10px;
   text-align: center;
-<<<<<<< HEAD
-  color: var(--text-secondary, #aaa39a);
-=======
   color: var(--text-muted);
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
   font-size: 12px;
 }
 
@@ -489,13 +451,8 @@ onMounted(loadDashboard);
   padding: 8px 12px;
   border: 1px solid var(--border-color);
   border-radius: 7px;
-<<<<<<< HEAD
   background: var(--bg-card);
   color: var(--text-main);
-=======
-  background: white;
-  color: #b75d51;
->>>>>>> 45c752f6c839c1b8c4df62f8ac348b771e78339e
   cursor: pointer;
 }
 

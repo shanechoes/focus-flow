@@ -3,6 +3,7 @@ import { computed, ref, onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import api from "../services/api";
 import { useMusicStore } from "../stores/music";
+import { useMotivationStore } from "../stores/motivation";
 import GlobalMusicPlayer from "../components/GlobalMusicPlayer.vue";
 
 import {
@@ -28,6 +29,7 @@ interface PomodoroSession {
 const route = useRoute();
 
 const musicStore = useMusicStore();
+const motivationStore = useMotivationStore();
 
 const currentMusic = computed(() => musicStore.currentMusic);
 
@@ -60,6 +62,21 @@ const isTimerPage = computed(() => {
   return route.path === "/dashboard/timer";
 });
 
+const getJakartaDate = () => {
+  const dateParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const values = Object.fromEntries(
+    dateParts.map((part) => [part.type, part.value]),
+  );
+
+  return `${values.year}-${values.month}-${values.day}`;
+};
+
 // MINI TIMER
 const miniSession = ref<PomodoroSession | null>(null);
 const miniRemainingSeconds = ref(0);
@@ -75,6 +92,7 @@ const miniLoading = ref(true);
 const miniError = ref(false);
 
 let miniInterval: ReturnType<typeof setInterval> | null = null;
+let motivationDateCheckInterval: ReturnType<typeof setInterval> | null = null;
 let isCheckingSession = false;
 let isTransitioning = false;
 let lastFocusTaskId: number | null = null;
@@ -334,6 +352,13 @@ onMounted(async () => {
   applyTheme("Light");
   await loadAppTheme();
 
+  void motivationStore.loadDailyMotivation();
+  motivationDateCheckInterval = setInterval(() => {
+    if (motivationStore.dailyMotivation?.date !== getJakartaDate()) {
+      void motivationStore.loadDailyMotivation();
+    }
+  }, 60_000);
+
   window.addEventListener("pointerdown", unlockTimerSound);
   window.addEventListener("keydown", unlockTimerSound);
 
@@ -350,6 +375,11 @@ onUnmounted(() => {
   window.removeEventListener("keydown", unlockTimerSound);
 
   stopMiniPolling();
+
+  if (motivationDateCheckInterval) {
+    clearInterval(motivationDateCheckInterval);
+    motivationDateCheckInterval = null;
+  }
 });
 </script>
 
@@ -484,8 +514,25 @@ onUnmounted(() => {
       <section class="motivation-card">
         <div class="card-icon">✦</div>
         <p class="card-label">DAILY MOTIVATION</p>
-        <h3>Small steps every day lead to big results.</h3>
-        <p class="quote-author">— FocusFlow</p>
+        <template v-if="motivationStore.dailyMotivation">
+          <h3>{{ motivationStore.dailyMotivation.motivation.quote }}</h3>
+          <p
+            v-if="motivationStore.dailyMotivation.motivation.author"
+            class="quote-author"
+          >
+            — {{ motivationStore.dailyMotivation.motivation.author }}
+          </p>
+        </template>
+        <p v-else class="motivation-status">
+          {{ motivationStore.errorMessage || "Memuat motivasi harian..." }}
+        </p>
+        <button
+          v-if="motivationStore.errorMessage"
+          class="motivation-retry"
+          @click="motivationStore.loadDailyMotivation"
+        >
+          Coba lagi
+        </button>
       </section>
 
       <!-- Kartu Musik -->
@@ -744,6 +791,23 @@ a {
   color: var(--text-muted);
   font-size: 11px;
   margin-top: 15px;
+}
+
+.motivation-status {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 18px;
+}
+
+.motivation-retry {
+  margin-top: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 11px;
 }
 
 .album-art {

@@ -749,6 +749,7 @@ onUnmounted(() => {
 <style scoped>
 .pomodoro-page {
   width: 100%;
+  color: var(--text-main);
 }
 
 .page-header {
@@ -756,7 +757,7 @@ onUnmounted(() => {
 }
 
 .eyebrow {
-  color: #d58d7e;
+  color: var(--accent-color);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -765,17 +766,18 @@ onUnmounted(() => {
 
 .page-header h1 {
   font-size: 27px;
+  color: var(--text-main);
 }
 
 .subtitle {
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 11px;
   margin-top: 8px;
 }
 
 .timer-card {
-  background: white;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 17px;
   padding: 30px 20px;
   display: flex;
@@ -790,7 +792,7 @@ onUnmounted(() => {
 }
 
 .mode-label {
-  color: #d58d7e;
+  color: var(--accent-color);
   font-size: 12px;
   font-weight: 600;
 }
@@ -800,19 +802,19 @@ onUnmounted(() => {
   font-weight: 600;
   letter-spacing: 3px;
   margin: 12px 0;
-  color: #37352f;
+  color: var(--text-main);
   font-variant-numeric: tabular-nums;
 }
 
 .timer-description {
-  color: #aaa39a;
+  color: var(--text-secondary);
   font-size: 11px;
 }
 
 .progress-track {
   width: 85%;
   height: 7px;
-  background: #f2ece7;
+  background: var(--bg-soft);
   border-radius: 20px;
   margin-top: 28px;
   overflow: hidden;
@@ -820,7 +822,7 @@ onUnmounted(() => {
 
 .progress-fill {
   height: 100%;
-  background: #e99b8b;
+  background: var(--accent-color);
   border-radius: 20px;
   transition: width 0.3s linear;
 }
@@ -842,18 +844,18 @@ onUnmounted(() => {
 }
 
 .primary-button {
-  background: #e99b8b;
-  color: white;
+  background: var(--accent-color);
+  color: var(--bg-card);
 }
 
 .secondary-button {
-  background: #eaf3e9;
-  color: #729477;
+  background: var(--bg-soft);
+  color: var(--text-secondary);
 }
 
 .interrupt-button {
-  background: #fff0ed;
-  color: #c86f66;
+  background: var(--bg-accent);
+  color: var(--accent-color);
 }
 
 .timer-buttons button:disabled {
@@ -864,7 +866,7 @@ onUnmounted(() => {
 .task-caption {
   margin-top: 22px;
   font-size: 10px;
-  color: #aaa39a;
+  color: var(--text-secondary);
 }
 
 .mode-section {
@@ -873,10 +875,11 @@ onUnmounted(() => {
 
 .mode-section h2 {
   font-size: 16px;
+  color: var(--text-main);
 }
 
 .mode-section > p {
-  color: #aaa39a;
+  color: var(--text-secondary);
   font-size: 11px;
   margin-top: 6px;
 }
@@ -893,17 +896,17 @@ onUnmounted(() => {
   flex-direction: column;
   align-items: center;
   gap: 9px;
-  background: white;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 17px 7px;
-  color: #57524c;
+  color: var(--text-main);
   cursor: pointer;
 }
 
 .mode-card.selected {
-  border: 1.5px solid #e99b8b;
-  background: #fff8f5;
+  border: 1.5px solid var(--accent-color);
+  background: var(--bg-accent);
 }
 
 .mode-card:disabled {
@@ -920,20 +923,20 @@ onUnmounted(() => {
 }
 
 .mode-card > span:last-child {
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 9px;
 }
 
 .mode-card small {
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 9px;
   line-height: 1.4;
 }
 
 .task-selection {
   margin-top: 25px;
-  background: white;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 18px;
 }
@@ -942,20 +945,22 @@ onUnmounted(() => {
   display: block;
   font-size: 11px;
   font-weight: 600;
+  color: var(--text-main);
   margin-bottom: 10px;
 }
 
 .task-selection select {
   width: 100%;
   padding: 11px;
-  border: 1px solid #eee8e2;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #fdfcfb;
+  background: var(--bg-soft);
   font-size: 11px;
+  color: var(--text-main);
 }
 
 .task-selection p {
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 10px;
   margin-top: 9px;
 }
@@ -968,15 +973,15 @@ onUnmounted(() => {
 }
 
 .session-info div {
-  background: white;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 15px;
 }
 
 .session-info span {
   display: block;
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 10px;
 }
 
@@ -997,12 +1002,12 @@ onUnmounted(() => {
 
 .message {
   text-align: center;
-  color: #aaa39a;
+  color: var(--text-secondary);
 }
 
 .error-message {
-  background: #fff0ed;
-  color: #b75d51;
+  background: var(--bg-accent);
+  color: var(--text-main);
 }
 
 .error-message button {
@@ -1011,8 +1016,8 @@ onUnmounted(() => {
 }
 
 .success-message {
-  background: #edf5ec;
-  color: #729477;
+  background: var(--bg-soft);
+  color: var(--text-secondary);
 }
 
 @media (max-width: 600px) {

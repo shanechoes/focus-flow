@@ -659,6 +659,7 @@ onMounted(() => {
 <style scoped>
 .settings-page {
   width: 100%;
+  color: var(--text-main);
 }
 
 .settings-header {
@@ -673,25 +674,26 @@ onMounted(() => {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
-  color: #d58d7e;
+  color: var(--accent-color);
   margin-bottom: 10px;
 }
 
 .settings-header h1 {
   font-size: 28px;
   font-weight: 700;
+  color: var(--text-main);
 }
 
 .subtitle {
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 12px;
   margin-top: 8px;
 }
 
 .refresh-button {
-  border: 1px solid #eee5df;
-  background: white;
-  color: #77736d;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
   padding: 10px 14px;
   border-radius: 9px;
   font-size: 11px;
@@ -704,8 +706,8 @@ onMounted(() => {
 }
 
 .settings-section {
-  background: white;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 14px;
   padding: 22px;
   margin-bottom: 22px;
@@ -722,10 +724,11 @@ onMounted(() => {
 .section-heading h2 {
   font-size: 16px;
   margin-bottom: 5px;
+  color: var(--text-main);
 }
 
 .section-heading span {
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 10px;
 }
 
@@ -739,13 +742,23 @@ onMounted(() => {
 }
 
 .purple {
-  background: #f0ebfa;
-  color: #9885bd;
+  background: var(--bg-soft);
+  color: var(--text-secondary);
 }
 
 .yellow {
-  background: #fbf2dc;
-  color: #c49d4c;
+  background: var(--bg-soft);
+  color: var(--text-secondary);
+}
+
+.peach {
+  background: var(--bg-accent);
+  color: var(--accent-color);
+}
+
+.green {
+  background: var(--bg-soft);
+  color: var(--text-secondary);
 }
 
 .setting-group {
@@ -769,7 +782,7 @@ onMounted(() => {
 
 .setting-title > span {
   font-size: 10px;
-  color: #aaa39a;
+  color: var(--text-muted);
 }
 
 .preset-grid {
@@ -785,23 +798,23 @@ onMounted(() => {
   text-align: left;
   gap: 9px;
   padding: 15px;
-  background: #fff;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   cursor: pointer;
-  color: #45413c;
+  color: var(--text-main);
   transition: 0.2s;
 }
 
 .preset-card:hover,
 .theme-card:hover {
-  border-color: #e5b1a4;
+  border-color: var(--accent-color);
 }
 
 .preset-card.selected,
 .theme-card.selected {
-  border: 1.5px solid #df9b8d;
-  background: #fff8f5;
+  border: 1.5px solid var(--accent-color);
+  background: var(--bg-accent);
 }
 
 .preset-icon {
@@ -814,12 +827,12 @@ onMounted(() => {
 
 .preset-description {
   font-size: 9px;
-  color: #aaa39a;
+  color: var(--text-muted);
 }
 
 .selected-label {
   font-size: 9px;
-  color: #ce8d7f;
+  color: var(--accent-color);
   font-weight: 700;
 }
 
@@ -830,8 +843,8 @@ onMounted(() => {
 }
 
 .duration-card {
-  background: #fffdfb;
-  border: 1px solid #f0ece6;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 15px;
 }
@@ -843,14 +856,6 @@ onMounted(() => {
   place-items: center;
   border-radius: 10px;
   margin-bottom: 13px;
-}
-
-.peach {
-  background: #fff0e9;
-}
-
-.green {
-  background: #eaf3e9;
 }
 
 .duration-card > label {
@@ -869,33 +874,33 @@ onMounted(() => {
 .duration-input input {
   width: 65px;
   min-width: 0;
-  border: 1px solid #eee5df;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 9px;
   font-size: 13px;
-  color: #514b45;
-  background: white;
+  color: var(--text-main);
+  background: var(--bg-card);
 }
 
 .duration-input input:disabled {
-  background: #f7f5f2;
-  color: #8d877f;
+  background: var(--bg-soft);
+  color: var(--text-muted);
 }
 
 .duration-input span {
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 10px;
 }
 
 .duration-card small {
   display: block;
   margin-top: 9px;
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 9px;
 }
 
 .field-description {
-  color: #aaa39a;
+  color: var(--text-secondary);
   font-size: 10px;
   margin: -5px 0 13px;
 }
@@ -909,10 +914,10 @@ onMounted(() => {
 .interval-control button {
   width: 32px;
   height: 32px;
-  border: 1px solid #eee5df;
-  background: white;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
   border-radius: 8px;
-  color: #77736d;
+  color: var(--text-secondary);
   font-size: 17px;
   cursor: pointer;
 }
@@ -929,7 +934,7 @@ onMounted(() => {
 }
 
 .interval-control span {
-  color: #aaa39a;
+  color: var(--text-secondary);
   font-size: 10px;
 }
 
@@ -938,20 +943,20 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  border-top: 1px solid #f0ece6;
+  border-top: 1px solid var(--border-color);
   padding-top: 18px;
   margin-top: 25px;
 }
 
 .section-footer > span {
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 10px;
 }
 
 .save-button {
   border: none;
-  background: #df9b8d;
-  color: white;
+  background: var(--accent-color);
+  color: var(--bg-card);
   padding: 11px 17px;
   border-radius: 9px;
   font-size: 11px;
@@ -961,7 +966,7 @@ onMounted(() => {
 }
 
 .save-button:hover {
-  background: #d58d7e;
+  background: var(--accent-color);
 }
 
 .save-button:disabled {
@@ -976,8 +981,8 @@ onMounted(() => {
 }
 
 .theme-card {
-  background: white;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 14px;
   text-align: left;
@@ -985,7 +990,7 @@ onMounted(() => {
   flex-direction: column;
   gap: 9px;
   cursor: pointer;
-  color: #45413c;
+  color: var(--text-main);
 }
 
 .theme-card strong {
@@ -993,7 +998,7 @@ onMounted(() => {
 }
 
 .theme-card small {
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 9px;
 }
 
@@ -1060,17 +1065,17 @@ onMounted(() => {
 
 .message {
   text-align: center;
-  color: #aaa39a;
+  color: var(--text-secondary);
 }
 
 .error-message {
-  background: #fff0ed;
-  color: #b75d51;
+  background: var(--bg-accent);
+  color: var(--text-main);
 }
 
 .success-message {
-  background: #edf6ed;
-  color: #668d69;
+  background: var(--bg-soft);
+  color: var(--text-secondary);
 }
 
 /* SOUND SETTINGS */
@@ -1081,8 +1086,8 @@ onMounted(() => {
   align-items: center;
   gap: 15px;
   padding: 16px;
-  background: #fffdfb;
-  border: 1px solid #f0ece6;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-color);
   border-radius: 11px;
 }
 
@@ -1094,10 +1099,11 @@ onMounted(() => {
 
 .sound-info strong {
   font-size: 11px;
+  color: var(--text-main);
 }
 
 .sound-info span {
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 10px;
 }
 
@@ -1121,7 +1127,7 @@ onMounted(() => {
   position: absolute;
   cursor: pointer;
   inset: 0;
-  background: #ded9d3;
+  background: var(--border-color);
   border-radius: 20px;
   transition: 0.2s;
 }
@@ -1133,13 +1139,13 @@ onMounted(() => {
   width: 17px;
   left: 3px;
   bottom: 3px;
-  background: white;
+  background: var(--bg-card);
   border-radius: 50%;
   transition: 0.2s;
 }
 
 .switch input:checked + .switch-slider {
-  background: #df9b8d;
+  background: var(--accent-color);
 }
 
 .switch input:checked + .switch-slider::before {
@@ -1161,13 +1167,13 @@ onMounted(() => {
 }
 
 .volume-heading strong {
-  color: #d58d7e;
+  color: var(--accent-color);
   font-size: 12px;
 }
 
 .volume-slider {
   width: 100%;
-  accent-color: #df9b8d;
+  accent-color: var(--accent-color);
   cursor: pointer;
 }
 
@@ -1179,7 +1185,7 @@ onMounted(() => {
 .volume-labels {
   display: flex;
   justify-content: space-between;
-  color: #aaa39a;
+  color: var(--text-muted);
   font-size: 9px;
   margin-top: 5px;
 }
@@ -1193,25 +1199,26 @@ onMounted(() => {
   gap: 15px;
   padding: 16px;
   margin-top: 22px;
-  background: #fff8f5;
-  border: 1px solid #f3e7e1;
+  background: var(--bg-accent);
+  border: 1px solid var(--border-color);
   border-radius: 11px;
 }
 
 .sound-test-area strong {
   font-size: 11px;
+  color: var(--text-main);
 }
 
 .sound-test-area p {
-  color: #aaa39a;
+  color: var(--text-secondary);
   font-size: 10px;
   margin-top: 6px;
 }
 
 .test-sound-button {
-  border: 1px solid #e9c4ba;
-  background: white;
-  color: #c98577;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--accent-color);
   padding: 10px 13px;
   border-radius: 9px;
   font-size: 10px;
@@ -1221,7 +1228,7 @@ onMounted(() => {
 }
 
 .test-sound-button:hover {
-  background: #fff0e9;
+  background: var(--bg-accent);
 }
 
 .test-sound-button:disabled {

@@ -22,6 +22,7 @@ import { extname, join } from 'path';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UpdatePasswordDto } from './dto/update-password.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 interface AuthenticatedRequest {
@@ -60,6 +61,19 @@ export class UsersController {
     return this.usersService.updateProfile(
       req.user.userId,
       updateProfileDto.name,
+    );
+  }
+
+  @Patch('profile/password')
+  @UseGuards(JwtAuthGuard)
+  async updatePassword(
+    @Req() req: AuthenticatedRequest,
+    @Body() updatePasswordDto: UpdatePasswordDto,
+  ) {
+    return this.usersService.updatePassword(
+      req.user.userId,
+      updatePasswordDto.currentPassword,
+      updatePasswordDto.newPassword,
     );
   }
 

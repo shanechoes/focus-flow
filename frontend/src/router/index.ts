@@ -16,6 +16,7 @@ import TasksView from "../views/TasksView.vue";
 import PomodoroView from "../views/PomodoroView.vue";
 import SettingsView from "../views/SettingsView.vue";
 import MusicView from "../views/MusicView.vue";
+import ProfileView from "../views/ProfileView.vue";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -66,6 +67,11 @@ const router = createRouter({
           path: "settings",
           name: "settings",
           component: SettingsView,
+        },
+        {
+          path: "profile",
+          name: "profile",
+          component: ProfileView,
         },
       ],
     },

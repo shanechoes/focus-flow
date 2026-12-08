@@ -3,6 +3,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsEnum,
+  IsEmail,
   MaxLength,
   IsDateString,
 } from 'class-validator';
@@ -18,6 +19,11 @@ export class CreateTaskDto {
   @IsString()
   @IsOptional()
   description?: string;
+
+  @IsEmail()
+  @IsOptional()
+  @MaxLength(150)
+  supervisorEmail?: string | null;
 
   @IsDateString()
   @IsOptional()

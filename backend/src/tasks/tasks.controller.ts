@@ -20,6 +20,13 @@ import { GetTasksQueryDto } from './dto/get-tasks-query.dto';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
+interface AuthenticatedRequest {
+  user: {
+    userId: number;
+    email: string;
+  };
+}
+
 @Controller('tasks')
 @UseGuards(JwtAuthGuard)
 export class TasksController {
@@ -81,11 +88,12 @@ export class TasksController {
   @Patch(':id/complete')
   complete(
     @Param('id', ParseIntPipe) id: number,
-    @Request() req: any,
+    @Request() req: AuthenticatedRequest,
   ) {
     return this.tasksService.complete(
       id,
       req.user.userId,
+      req.user.email,
     );
   }
 

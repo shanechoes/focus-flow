@@ -13,13 +13,80 @@ import {
 import { extname, join, resolve } from 'path';
 
 import { Music, MusicType } from '../entities/music.entity';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class MusicService {
   constructor(
     @InjectRepository(Music)
     private readonly musicRepository: Repository<Music>,
+    private readonly configService: ConfigService,
   ) {}
+
+
+  // Mencari musik dari YouTube
+  async searchYouTube(query: string) {
+    const keyword = query?.trim();
+
+    if (!keyword || keyword.length < 2) {
+      throw new BadRequestException(
+        'Masukkan kata kunci minimal 2 karakter.',
+      );
+    }
+
+    const apiKey = this.configService.get<string>(
+      'YOUTUBE_API_KEY',
+    );
+
+    if (!apiKey) {
+      throw new BadRequestException(
+        'YouTube API Key belum dikonfigurasi.',
+      );
+    }
+
+    const params = new URLSearchParams({
+      part: 'snippet',
+      q: keyword,
+      type: 'video',
+      maxResults: '10',
+      videoEmbeddable: 'true',
+      key: apiKey,
+    });
+
+    const response = await fetch(
+      `https://www.googleapis.com/youtube/v3/search?${params.toString()}`,
+    );
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => null);
+
+      if (response.status === 403) {
+        throw new BadRequestException(
+          'Kuota YouTube API habis atau akses API ditolak.',
+        );
+      }
+
+      throw new BadRequestException(
+        errorData?.error?.message ||
+          'Gagal mengambil hasil pencarian YouTube.',
+      );
+    }
+
+    const data = await response.json();
+
+    return {
+      items: (data.items ?? []).map((item: any) => ({
+        videoId: item.id.videoId,
+        title: item.snippet.title,
+        channelTitle: item.snippet.channelTitle,
+        thumbnail:
+          item.snippet.thumbnails?.medium?.url ??
+          item.snippet.thumbnails?.default?.url,
+        publishedAt: item.snippet.publishedAt,
+      })),
+    };
+  }
+
 
   // Menampilkan musik bawaan
   async getDefaultMusic() {

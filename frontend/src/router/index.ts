@@ -15,6 +15,7 @@ import AppLayout from "../layouts/AppLayout.vue";
 import TasksView from "../views/TasksView.vue";
 import PomodoroView from "../views/PomodoroView.vue";
 import SettingsView from "../views/SettingsView.vue";
+import MusicView from "../views/MusicView.vue";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -55,6 +56,11 @@ const router = createRouter({
           path: "timer",
           name: "timer",
           component: PomodoroView,
+        },
+        {
+          path: "music",
+          name: "music",
+          component: MusicView,
         },
         {
           path: "settings",

@@ -771,6 +771,7 @@ onMounted(() => {
   font-size: 12px;
   font-weight: 700;
   margin-bottom: 12px;
+  color: var(--text-main);
 }
 
 .setting-title {
@@ -823,6 +824,7 @@ onMounted(() => {
 
 .preset-card strong {
   font-size: 12px;
+  color: var(--text-main);
 }
 
 .preset-description {
@@ -863,6 +865,7 @@ onMounted(() => {
   font-size: 11px;
   font-weight: 600;
   margin-bottom: 12px;
+  color: var(--text-main);
 }
 
 .duration-input {
@@ -931,6 +934,7 @@ onMounted(() => {
   font-size: 15px;
   min-width: 15px;
   text-align: center;
+  color: var(--text-main);
 }
 
 .interval-control span {
@@ -995,6 +999,7 @@ onMounted(() => {
 
 .theme-card strong {
   font-size: 11px;
+  color: var(--text-main);
 }
 
 .theme-card small {
@@ -1061,6 +1066,7 @@ onMounted(() => {
   border-radius: 10px;
   font-size: 11px;
   margin-bottom: 18px;
+  border: 1px solid var(--border-color);
 }
 
 .message {
@@ -1164,6 +1170,7 @@ onMounted(() => {
 .volume-heading label {
   font-size: 12px;
   font-weight: 700;
+  color: var(--text-main);
 }
 
 .volume-heading strong {

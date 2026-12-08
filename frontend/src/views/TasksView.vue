@@ -691,6 +691,7 @@ onMounted(loadTasks);
   display: block;
   font-size: 24px;
   margin-top: 9px;
+  color: var(--text-main);
 }
 
 .task-tabs {
@@ -883,6 +884,7 @@ onMounted(loadTasks);
 
 .empty-state p {
   font-size: 11px;
+  color: var(--text-secondary, #aaa39a);
 }
 
 .error-state {
@@ -891,17 +893,18 @@ onMounted(loadTasks);
   padding: 18px;
   border-radius: 10px;
   font-size: 12px;
+  border: 1px solid var(--border-color);
 }
 
 .error-state button {
   display: block;
   margin-top: 12px;
   padding: 8px 12px;
-  border: none;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
-  background: var(--bg-card);
-  color: var(--accent-color);
   cursor: pointer;
+  background: var(--bg-card);
+  color: var(--text-main);
 }
 
 /* MODAL */
@@ -909,7 +912,7 @@ onMounted(loadTasks);
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(45, 39, 35, 0.35);
+  background: rgba(45, 39, 35, 0.65);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -924,7 +927,7 @@ onMounted(loadTasks);
   padding: 25px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.3);
 }
 
 .modal-header {
@@ -998,6 +1001,7 @@ onMounted(loadTasks);
   border-radius: 7px;
   font-size: 11px;
   margin-bottom: 15px;
+  border: 1px solid var(--border-color);
 }
 
 .modal-actions {

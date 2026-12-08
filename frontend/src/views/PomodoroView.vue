@@ -920,6 +920,7 @@ onUnmounted(() => {
 
 .mode-card strong {
   font-size: 11px;
+  color: var(--text-main);
 }
 
 .mode-card > span:last-child {
@@ -989,6 +990,7 @@ onUnmounted(() => {
   display: block;
   font-size: 17px;
   margin-top: 9px;
+  color: var(--text-main);
 }
 
 .message,
@@ -998,6 +1000,7 @@ onUnmounted(() => {
   border-radius: 9px;
   font-size: 11px;
   margin-bottom: 15px;
+  border: 1px solid var(--border-color);
 }
 
 .message {
@@ -1013,6 +1016,12 @@ onUnmounted(() => {
 .error-message button {
   display: block;
   margin-top: 8px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  padding: 5px 10px;
+  border-radius: 5px;
+  cursor: pointer;
 }
 
 .success-message {

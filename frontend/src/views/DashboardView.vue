@@ -146,6 +146,7 @@ onMounted(loadDashboard);
     </div>
 
     <template v-else>
+      <!-- KARTU SAMBUTAN "WELCOME BACK!" DI SINI -->
       <section class="welcome-card">
         <div>
           <p>WELCOME BACK!</p>
@@ -461,7 +462,7 @@ onMounted(loadDashboard);
   color: var(--text-secondary);
 }
 
-.activity-value {
+.activity-row > span:last-child {
   text-align: right;
 }
 
@@ -492,13 +493,14 @@ onMounted(loadDashboard);
   border-radius: 10px;
   padding: 18px;
   font-size: 12px;
+  border: 1px solid var(--border-color);
 }
 
 .error-message button {
   display: block;
   margin-top: 12px;
   padding: 8px 12px;
-  border: none;
+  border: 1px solid var(--border-color);
   border-radius: 7px;
   background: var(--bg-card);
   color: var(--accent-color);

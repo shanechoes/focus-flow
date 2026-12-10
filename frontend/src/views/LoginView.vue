@@ -29,7 +29,7 @@ async function handleLogin() {
     const token = response.data.access_token;
 
     if (!token) {
-      throw new Error("Token tidak ditemukan dari server.");
+      throw new Error("The server did not return an access token.");
     }
 
     // Simpan token sebelum mengambil profil
@@ -46,26 +46,26 @@ async function handleLogin() {
       authStore.logout();
 
       errorMessage.value =
-        "Login berhasil, tetapi profil gagal dimuat. Silakan coba lagi.";
+        "Sign-in succeeded, but your profile could not be loaded. Please try again.";
     }
   } catch (error) {
     if (error instanceof AxiosError) {
       if (error.response?.status === 401) {
         errorMessage.value =
-          "Email atau password salah. Periksa kembali akun kamu.";
+          "Incorrect email or password. Please check your credentials.";
       } else if (!error.response) {
         errorMessage.value =
-          "Tidak dapat terhubung ke server. Pastikan backend berjalan.";
+          "Unable to connect to the server. Please make sure the backend is running.";
       } else {
         errorMessage.value =
           error.response.data?.message ||
-          "Terjadi kesalahan. Silakan coba lagi.";
+          "An error occurred. Please try again.";
       }
     } else {
       errorMessage.value =
         error instanceof Error
           ? error.message
-          : "Terjadi kesalahan saat login.";
+          : "An error occurred while signing in.";
     }
 
     if (!localStorage.getItem("access_token") || errorMessage.value) {

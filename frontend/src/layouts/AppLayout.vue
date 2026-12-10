@@ -15,6 +15,11 @@ type SessionType = "Focus" | "Short Break" | "Long Break";
 type SessionStatus = "Running" | "Paused" | "Completed" | "Interrupted";
 type Theme = "Light" | "Dark";
 
+interface DailyMotivation {
+  quote: string;
+  author: string;
+}
+
 interface PomodoroSession {
   id: number;
   taskId?: number | null;
@@ -33,6 +38,11 @@ const musicStore = useMusicStore();
 const currentMusic = computed(() => musicStore.currentMusic);
 
 const isMusicPlaying = computed(() => musicStore.isPlaying);
+
+const dailyMotivation = ref<DailyMotivation>({
+  quote: "Small steps every day lead to big results.",
+  author: "FocusFlow",
+});
 
 const sidebarProfilePhotoUrl = ref<string | null>(null);
 let isLayoutMounted = false;
@@ -62,7 +72,7 @@ const loadSidebarProfilePhoto = async () => {
       return;
     }
 
-    console.error("Gagal mengambil foto profil sidebar:", error);
+    console.error("Failed to load sidebar profile photo:", error);
   }
 };
 
@@ -84,8 +94,24 @@ const loadAppTheme = async () => {
 
     applyTheme(theme);
   } catch (error) {
-    console.error("Gagal mengambil tema aplikasi:", error);
+    console.error("Failed to load application theme:", error);
     applyTheme("Light");
+  }
+};
+
+const loadTodayMotivation = async () => {
+  try {
+    const response = await api.get("/motivations/today");
+    const motivation = response.data?.motivation;
+
+    if (motivation?.quote) {
+      dailyMotivation.value = {
+        quote: motivation.quote,
+        author: motivation.author || "FocusFlow",
+      };
+    }
+  } catch (error) {
+    console.error("Failed to load daily motivation:", error);
   }
 };
 
@@ -367,6 +393,7 @@ onMounted(async () => {
   isLayoutMounted = true;
   window.addEventListener("profile-photo-updated", loadSidebarProfilePhoto);
   void loadSidebarProfilePhoto();
+  void loadTodayMotivation();
 
   applyTheme("Light");
   await loadAppTheme();
@@ -528,8 +555,8 @@ onUnmounted(() => {
       <section class="motivation-card">
         <div class="card-icon">✦</div>
         <p class="card-label">DAILY MOTIVATION</p>
-        <h3>Small steps every day lead to big results.</h3>
-        <p class="quote-author">— FocusFlow</p>
+        <h3>{{ dailyMotivation.quote }}</h3>
+        <p class="quote-author">— {{ dailyMotivation.author }}</p>
       </section>
 
       <!-- Kartu Musik -->
@@ -629,7 +656,7 @@ onUnmounted(() => {
 
 .nav-item.router-link-active {
   background: var(--bg-accent);
-  color: var(--accent-hover);
+  color: var(--accent-color);
   font-weight: 600;
 }
 
@@ -678,7 +705,7 @@ a {
 }
 
 .status-dot.inactive {
-  background: #ccc6bd;
+  background: var(--text-muted);
 }
 
 .mini-timer-note {
@@ -722,7 +749,7 @@ a {
 .timer-progress-fill {
   width: 65%;
   height: 100%;
-  background: #e99b8b;
+  background: var(--accent-color);
   border-radius: 10px;
 }
 
@@ -737,15 +764,15 @@ a {
   height: 48px;
   display: grid;
   place-items: center;
-  background: #e99b8b;
+  background: var(--accent-color);
   color: white;
   border-radius: 50%;
   font-size: 16px;
 }
 
 .timer-button.secondary {
-  background: #f8eeea;
-  color: #c27f70;
+  background: var(--bg-soft);
+  color: var(--accent-color);
 }
 
 .timer-preset {
@@ -786,7 +813,7 @@ a {
 }
 
 .card-icon {
-  color: #e99b8b;
+  color: var(--accent-color);
   font-size: 23px;
   margin-bottom: 15px;
 }
@@ -813,7 +840,7 @@ a {
   place-items: center;
   overflow: hidden;
   font-size: 45px;
-  color: var(--accent-hover);
+  color: var(--accent-color);
 }
 
 .album-art img {
@@ -871,12 +898,6 @@ a {
   font-size: 14px;
 }
 
-.music-artist {
-  color: var(--text-muted);
-  font-size: 10px;
-  margin-top: 5px;
-}
-
 .music-progress {
   height: 4px;
   background: var(--border-color);
@@ -887,7 +908,7 @@ a {
 .music-progress div {
   width: 35%;
   height: 100%;
-  background: #e99b8b;
+  background: var(--accent-color);
   border-radius: 10px;
 }
 
@@ -912,7 +933,7 @@ a {
   width: 35px;
   height: 35px;
   border-radius: 50%;
-  background: #e99b8b;
+  background: var(--accent-color);
   color: white;
   display: grid;
   place-items: center;

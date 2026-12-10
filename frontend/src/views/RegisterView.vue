@@ -22,12 +22,12 @@ async function handleRegister() {
   successMessage.value = "";
 
   if (password.value.length < 8) {
-    errorMessage.value = "Password minimal harus 8 karakter.";
+    errorMessage.value = "Password must be at least 8 characters.";
     return;
   }
 
   if (password.value !== confirmPassword.value) {
-    errorMessage.value = "Konfirmasi password tidak cocok.";
+    errorMessage.value = "Passwords do not match.";
     return;
   }
 
@@ -41,7 +41,7 @@ async function handleRegister() {
     });
 
     successMessage.value =
-      "Akun berhasil dibuat! Silakan login menggunakan akun kamu.";
+      "Account created successfully! You can now sign in.";
 
     setTimeout(() => {
       router.push({ name: "login" });
@@ -49,19 +49,19 @@ async function handleRegister() {
   } catch (error) {
     if (error instanceof AxiosError) {
       if (error.response?.status === 409) {
-        errorMessage.value = "Email tersebut sudah terdaftar.";
+        errorMessage.value = "This email address is already registered.";
       } else if (!error.response) {
         errorMessage.value =
-          "Tidak dapat terhubung ke server. Pastikan backend berjalan.";
+          "Unable to connect to the server. Please make sure the backend is running.";
       } else {
         const message = error.response.data?.message;
 
         errorMessage.value = Array.isArray(message)
           ? message.join(", ")
-          : message || "Registrasi gagal. Silakan coba lagi.";
+          : message || "Registration failed. Please try again.";
       }
     } else {
-      errorMessage.value = "Terjadi kesalahan saat registrasi.";
+      errorMessage.value = "An error occurred while registering.";
     }
   } finally {
     loading.value = false;

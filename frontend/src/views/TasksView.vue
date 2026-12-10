@@ -387,7 +387,7 @@ onMounted(loadTasks);
 
     <!-- EMPTY -->
     <div v-else-if="filteredTasks.length === 0" class="empty-state">
-      <div class="empty-icon">🍓</div>
+      <div class="empty-icon">🍅</div>
 
       <h3>
         {{

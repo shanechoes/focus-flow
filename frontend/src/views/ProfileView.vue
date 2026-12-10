@@ -54,8 +54,8 @@ const loadProfilePhoto = async () => {
     profilePhotoUrl.value = nextPhotoUrl;
   } catch (error) {
     if (!(error instanceof AxiosError) || error.response?.status !== 404) {
-      console.error("Gagal mengambil foto profil:", error);
-      photoErrorMessage.value = "Gagal memuat foto profil.";
+      console.error("Failed to load profile photo:", error);
+      photoErrorMessage.value = "Failed to load profile photo.";
     }
   }
 };
@@ -66,8 +66,8 @@ const loadProfile = async () => {
     profile.value = response.data;
     await loadProfilePhoto();
   } catch (error) {
-    console.error("Gagal mengambil profil:", error);
-    errorMessage.value = "Gagal memuat informasi profil.";
+    console.error("Failed to load profile:", error);
+    errorMessage.value = "Failed to load profile information.";
   } finally {
     loading.value = false;
   }
@@ -100,12 +100,12 @@ const handlePhotoChange = async (event: Event) => {
   photoErrorMessage.value = "";
 
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    photoErrorMessage.value = "Pilih foto berformat JPG, PNG, atau WEBP.";
+    photoErrorMessage.value = "Choose a JPG, PNG, or WEBP photo.";
     return;
   }
 
   if (file.size > 5 * 1024 * 1024) {
-    photoErrorMessage.value = "Ukuran foto maksimal 5 MB.";
+    photoErrorMessage.value = "The maximum photo size is 5 MB.";
     return;
   }
 
@@ -123,13 +123,13 @@ const handlePhotoChange = async (event: Event) => {
     }
 
     window.dispatchEvent(new Event("profile-photo-updated"));
-    successMessage.value = "Foto profil berhasil diperbarui.";
+    successMessage.value = "Profile photo updated successfully.";
     await loadProfilePhoto();
   } catch (error) {
-    console.error("Gagal mengunggah foto profil:", error);
+    console.error("Failed to upload profile photo:", error);
     photoErrorMessage.value = getApiErrorMessage(
       error,
-      "Gagal memperbarui foto profil.",
+      "Failed to update profile photo.",
     );
   } finally {
     uploadingPhoto.value = false;
@@ -146,12 +146,13 @@ const handlePasswordChange = async () => {
   passwordSuccessMessage.value = "";
 
   if (newPassword.value.length < 8) {
-    passwordErrorMessage.value = "Password baru minimal 8 karakter.";
+    passwordErrorMessage.value =
+      "The new password must be at least 8 characters.";
     return;
   }
 
   if (newPassword.value !== confirmNewPassword.value) {
-    passwordErrorMessage.value = "Konfirmasi password baru tidak cocok.";
+    passwordErrorMessage.value = "The new passwords do not match.";
     return;
   }
 
@@ -164,15 +165,15 @@ const handlePasswordChange = async () => {
     });
 
     passwordSuccessMessage.value =
-      response.data.message || "Password berhasil diperbarui.";
+      response.data.message || "Password updated successfully.";
     currentPassword.value = "";
     newPassword.value = "";
     confirmNewPassword.value = "";
   } catch (error) {
-    console.error("Gagal mengganti password:", error);
+    console.error("Failed to change password:", error);
     passwordErrorMessage.value = getApiErrorMessage(
       error,
-      "Gagal mengganti password.",
+      "Failed to change password.",
     );
   } finally {
     changingPassword.value = false;
@@ -186,12 +187,13 @@ onUnmounted(releaseProfilePhotoUrl);
 <template>
   <div class="profile-page">
     <div class="profile-header">
+      <p class="eyebrow">ACCOUNT</p>
       <h1>My Profile</h1>
-      <p>Kelola informasi akun dan profil kamu.</p>
+      <p>Manage your account information and profile.</p>
     </div>
 
     <div class="profile-card">
-      <div v-if="loading" class="message">Memuat profil...</div>
+      <div v-if="loading" class="message">Loading your profile...</div>
 
       <div v-else-if="errorMessage" class="message">
         {{ errorMessage }}
@@ -202,7 +204,7 @@ onUnmounted(releaseProfilePhotoUrl);
           <img
             v-if="profilePhotoUrl"
             :src="profilePhotoUrl"
-            alt="Foto profil"
+            alt="Profile photo"
           />
           <span v-else>{{ profile.name.charAt(0).toUpperCase() }}</span>
         </div>
@@ -221,7 +223,7 @@ onUnmounted(releaseProfilePhotoUrl);
               :disabled="uploadingPhoto"
               @change="handlePhotoChange"
             />
-            {{ uploadingPhoto ? "Mengunggah..." : "Ubah Foto Profil" }}
+            {{ uploadingPhoto ? "Uploading..." : "Change Profile Photo" }}
           </label>
           <button class="action-button logout-button" @click="logout">
             Logout
@@ -237,7 +239,7 @@ onUnmounted(releaseProfilePhotoUrl);
 
         <div class="profile-details">
           <div class="detail-item">
-            <span>Nama Lengkap</span>
+            <span>Full Name</span>
             <strong>{{ profile.name }}</strong>
           </div>
 
@@ -252,10 +254,10 @@ onUnmounted(releaseProfilePhotoUrl);
           class="password-section"
           @submit.prevent="handlePasswordChange"
         >
-          <h2>Ganti Password</h2>
-          <p>Gunakan password saat ini untuk mengatur password baru.</p>
+          <h2>Change Password</h2>
+          <p>Enter your current password to set a new password.</p>
 
-          <label for="current-password">Password Saat Ini</label>
+          <label for="current-password">Current Password</label>
           <input
             id="current-password"
             v-model="currentPassword"
@@ -264,7 +266,7 @@ onUnmounted(releaseProfilePhotoUrl);
             required
           />
 
-          <label for="new-password">Password Baru</label>
+          <label for="new-password">New Password</label>
           <input
             id="new-password"
             v-model="newPassword"
@@ -275,7 +277,7 @@ onUnmounted(releaseProfilePhotoUrl);
             required
           />
 
-          <label for="confirm-new-password">Konfirmasi Password Baru</label>
+          <label for="confirm-new-password">Confirm New Password</label>
           <input
             id="confirm-new-password"
             v-model="confirmNewPassword"
@@ -298,7 +300,7 @@ onUnmounted(releaseProfilePhotoUrl);
             type="submit"
             :disabled="changingPassword"
           >
-            {{ changingPassword ? "Menyimpan..." : "Simpan Password Baru" }}
+            {{ changingPassword ? "Saving..." : "Save New Password" }}
           </button>
         </form>
       </div>
@@ -308,30 +310,40 @@ onUnmounted(releaseProfilePhotoUrl);
 
 <style scoped>
 .profile-page {
-  padding: 35px;
+  width: 100%;
   color: var(--text-main);
 }
 
 .profile-header {
-  margin-bottom: 25px;
+  margin-bottom: 28px;
+}
+
+.eyebrow {
+  color: var(--accent-color);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  margin-bottom: 10px;
 }
 
 .profile-header h1 {
-  font-size: 28px;
-  margin-bottom: 8px;
+  font-size: 27px;
+  font-weight: 700;
   color: var(--text-main);
 }
 
-.profile-header p {
-  color: var(--text-secondary);
+.profile-header > p:not(.eyebrow) {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 8px;
 }
 
 .profile-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 18px;
-  padding: 35px;
-  max-width: 650px;
+  border-radius: 14px;
+  padding: 22px;
+  width: 100%;
 }
 
 .profile-content {
@@ -367,14 +379,14 @@ onUnmounted(releaseProfilePhotoUrl);
 }
 
 .action-button {
-  min-height: 40px;
-  padding: 0 16px;
+  min-height: 39px;
+  padding: 0 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border-color);
   border-radius: 9px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s ease;
@@ -412,15 +424,19 @@ onUnmounted(releaseProfilePhotoUrl);
 
 .feedback {
   margin-top: 12px;
-  font-size: 12px;
+  padding: 11px 12px;
+  border-radius: 9px;
+  font-size: 11px;
 }
 
 .error-message {
   color: var(--accent-color);
+  background: var(--bg-accent);
 }
 
 .success-message {
   color: var(--text-secondary);
+  background: var(--bg-soft);
 }
 
 .profile-content h2 {
@@ -445,32 +461,33 @@ onUnmounted(releaseProfilePhotoUrl);
 
 .password-section h2 {
   margin-bottom: 6px;
-  font-size: 18px;
+  font-size: 16px;
 }
 
 .password-section > p:first-of-type {
   margin-bottom: 20px;
-  color: var(--text-secondary);
-  font-size: 13px;
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .password-section label {
   display: block;
   margin: 14px 0 7px;
   color: var(--text-main);
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
 }
 
 .password-section input {
   width: 100%;
-  height: 42px;
-  padding: 0 12px;
+  height: 44px;
+  padding: 0 13px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
   outline: none;
   background: var(--bg-soft);
   color: var(--text-main);
+  font-size: 11px;
 }
 
 .password-section input:focus {
@@ -496,15 +513,27 @@ onUnmounted(releaseProfilePhotoUrl);
 }
 
 .detail-item span {
-  font-size: 13px;
-  color: var(--text-main);
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .detail-item strong {
-  font-size: 15px;
+  font-size: 13px;
 }
 
 .message {
   color: var(--text-main);
+  text-align: center;
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  .profile-card {
+    padding: 16px;
+  }
+
+  .profile-actions {
+    flex-wrap: wrap;
+  }
 }
 </style>

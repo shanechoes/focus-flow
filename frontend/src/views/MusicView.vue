@@ -27,7 +27,7 @@ const successMessage = ref("");
 
 async function searchYouTube() {
   if (keyword.value.trim().length < 2) {
-    errorMessage.value = "Masukkan minimal 2 karakter.";
+    errorMessage.value = "Enter at least 2 characters.";
     return;
   }
 
@@ -42,7 +42,7 @@ async function searchYouTube() {
     youtubeResults.value = response.data.items ?? [];
   } catch (error: any) {
     errorMessage.value =
-      error.response?.data?.message ?? "Gagal mencari musik YouTube.";
+      error.response?.data?.message ?? "Failed to search YouTube music.";
   } finally {
     loading.value = false;
   }
@@ -50,7 +50,7 @@ async function searchYouTube() {
 
 function playYouTube(item: MusicItem) {
   if (!item.videoId) {
-    errorMessage.value = "Video YouTube tidak memiliki ID yang valid.";
+    errorMessage.value = "This YouTube video does not have a valid ID.";
     return;
   }
 
@@ -72,7 +72,7 @@ async function loadMyMusic() {
     myMusic.value = response.data;
   } catch (error: any) {
     errorMessage.value =
-      error.response?.data?.message ?? "Gagal memuat koleksi musik.";
+      error.response?.data?.message ?? "Failed to load your music library.";
   }
 }
 
@@ -93,11 +93,11 @@ async function uploadMusic(event: Event) {
   try {
     await api.post("/music/upload", formData);
 
-    successMessage.value = "Musik berhasil diunggah!";
+    successMessage.value = "Music uploaded successfully!";
     await loadMyMusic();
   } catch (error: any) {
     errorMessage.value =
-      error.response?.data?.message ?? "Gagal mengunggah musik.";
+      error.response?.data?.message ?? "Failed to upload music.";
   } finally {
     uploading.value = false;
     input.value = "";
@@ -128,7 +128,7 @@ function playLocalMusic(item: MusicItem) {
 }
 
 async function deleteMusic(item: MusicItem) {
-  if (!window.confirm(`Hapus musik "${item.title}"?`)) return;
+  if (!window.confirm(`Delete "${item.title}"?`)) return;
 
   try {
     await api.delete(`/music/${item.id}`);
@@ -141,11 +141,11 @@ async function deleteMusic(item: MusicItem) {
       musicStore.clearCurrentMusic();
     }
 
-    successMessage.value = "Musik berhasil dihapus.";
+    successMessage.value = "Music deleted successfully.";
     await loadMyMusic();
   } catch (error: any) {
     errorMessage.value =
-      error.response?.data?.message ?? "Gagal menghapus musik.";
+      error.response?.data?.message ?? "Failed to delete music.";
   }
 }
 

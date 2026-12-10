@@ -99,8 +99,8 @@ const loadSettings = async () => {
       sessionsBeforeLongBreak: pomodoroResponse.data.sessionsBeforeLongBreak,
     };
   } catch (error) {
-    console.error("Gagal mengambil Settings:", error);
-    errorMessage.value = "Gagal mengambil pengaturan. Silakan coba lagi.";
+    console.error("Failed to load settings:", error);
+    errorMessage.value = "Failed to load settings. Please try again.";
   } finally {
     loading.value = false;
   }
@@ -125,7 +125,7 @@ const savePomodoroSettings = async () => {
     settings.focusDuration < 1 ||
     settings.focusDuration > 180
   ) {
-    errorMessage.value = "Focus Duration harus antara 1–180 menit.";
+    errorMessage.value = "Focus duration must be between 1–180 minutes.";
     return;
   }
 
@@ -134,7 +134,7 @@ const savePomodoroSettings = async () => {
     settings.shortBreakDuration < 1 ||
     settings.shortBreakDuration > 60
   ) {
-    errorMessage.value = "Short Break harus antara 1–60 menit.";
+    errorMessage.value = "Short break must be between 1–60 minutes.";
     return;
   }
 
@@ -143,7 +143,7 @@ const savePomodoroSettings = async () => {
     settings.longBreakDuration < 1 ||
     settings.longBreakDuration > 120
   ) {
-    errorMessage.value = "Long Break harus antara 1–120 menit.";
+    errorMessage.value = "Long break must be between 1–120 minutes.";
     return;
   }
 
@@ -152,7 +152,7 @@ const savePomodoroSettings = async () => {
     settings.sessionsBeforeLongBreak < 1 ||
     settings.sessionsBeforeLongBreak > 10
   ) {
-    errorMessage.value = "Jumlah sesi harus antara 1–10.";
+    errorMessage.value = "Number of sessions must be between 1–10.";
     return;
   }
 
@@ -167,12 +167,12 @@ const savePomodoroSettings = async () => {
       sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
     });
 
-    successMessage.value = "Pengaturan Pomodoro berhasil disimpan.";
+    successMessage.value = "Pomodoro settings saved successfully.";
   } catch (error: any) {
-    console.error("Gagal menyimpan Pomodoro Settings:", error);
+    console.error("Failed to save Pomodoro settings:", error);
 
     errorMessage.value =
-      error.response?.data?.message || "Gagal menyimpan pengaturan Pomodoro.";
+      error.response?.data?.message || "Failed to save Pomodoro settings.";
   } finally {
     savingPomodoro.value = false;
   }
@@ -190,12 +190,12 @@ const saveTheme = async () => {
 
     applyTheme(theme.value);
 
-    successMessage.value = "Tema berhasil disimpan.";
+    successMessage.value = "Theme saved successfully.";
   } catch (error: any) {
-    console.error("Gagal menyimpan tema:", error);
+    console.error("Failed to save theme:", error);
 
     errorMessage.value =
-      error.response?.data?.message || "Gagal menyimpan tema.";
+      error.response?.data?.message || "Failed to save theme.";
   } finally {
     savingTheme.value = false;
   }
@@ -255,11 +255,11 @@ const saveSoundSettings = () => {
     setTimerSoundEnabled(soundEnabled.value);
     setTimerSoundVolume(soundVolume.value);
 
-    successMessage.value = "Sound Settings berhasil disimpan.";
+    successMessage.value = "Sound settings saved successfully.";
   } catch (error) {
-    console.error("Gagal menyimpan Sound Settings:", error);
+    console.error("Failed to save sound settings:", error);
 
-    errorMessage.value = "Gagal menyimpan pengaturan suara di browser.";
+    errorMessage.value = "Failed to save sound settings in your browser.";
   } finally {
     savingSound.value = false;
   }

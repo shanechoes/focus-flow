@@ -9,7 +9,7 @@ import api from "../services/api";
 
 type SessionType = "Focus" | "Short Break" | "Long Break";
 type SessionStatus = "Running" | "Paused" | "Completed" | "Interrupted";
-type PresetName = "Pomodoro" | "Reading" | "Sprint";
+type PresetName = "Pomodoro" | "Reading" | "Sprint" | "Custom";
 
 interface Task {
   id: number;
@@ -89,6 +89,19 @@ const loading = ref(true);
 const actionLoading = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
+
+const today = new Date();
+const todayDateTime = [
+  today.getFullYear(),
+  String(today.getMonth() + 1).padStart(2, "0"),
+  String(today.getDate()).padStart(2, "0"),
+].join("-");
+const todayDateLabel = today.toLocaleDateString("id-ID", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
 const remainingSeconds = ref(0);
 const cycleFocusCount = ref(0);
@@ -186,17 +199,12 @@ const loadHistory = async () => {
 
 const calculateRemainingTime = (session: PomodoroSession) => {
   const planned = session.plannedDurationSeconds;
-
-  if (session.status === "Paused") {
-    remainingSeconds.value = Math.max(
-      0,
-      planned - (session.actualDurationSeconds ?? 0),
-    );
-    return;
-  }
-
   const startTime = new Date(session.startedAt).getTime();
-  const elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+  const endTime =
+    session.status === "Paused" && session.pausedAt
+      ? new Date(session.pausedAt).getTime()
+      : Date.now();
+  const elapsedSeconds = Math.floor((endTime - startTime) / 1000);
   const pausedSeconds = session.totalPausedSeconds ?? 0;
   remainingSeconds.value = Math.max(
     0,
@@ -243,6 +251,21 @@ const createSession = async (sessionType: SessionType) => {
 
   activeSession.value = session;
   selectedMode.value = sessionType;
+
+  if (sessionType === "Focus") {
+    const taskId = session.taskId ?? selectedTaskId.value;
+    const taskName =
+      taskId === null
+        ? null
+        : (tasks.value.find((task) => task.id === taskId)?.title ?? null);
+
+    window.dispatchEvent(
+      new CustomEvent("pomodoro-task-linked", {
+        detail: { taskId, taskName },
+      }),
+    );
+  }
+
   calculateRemainingTime(session);
   startLocalTimer();
   return session;
@@ -291,6 +314,11 @@ const processCompletedSession = async (
         : "Short Break"
       : "Focus";
 
+  window.dispatchEvent(
+    new CustomEvent("pomodoro-session-completed", {
+      detail: session.sessionType,
+    }),
+  );
   await startNextSession(nextType);
 };
 
@@ -317,7 +345,10 @@ const loadInitialData = async () => {
     };
 
     const taskData = getListData(tasksResponse.data);
-    tasks.value = taskData.filter((task: Task) => task.status === "Pending");
+    tasks.value = taskData.filter(
+      (task: Task) =>
+        task.status === "Pending" || task.status === "In Progress",
+    );
 
     const history = getListData(historyResponse.data);
     updateCycleProgress(history);
@@ -422,10 +453,6 @@ const completeSession = async () => {
       throw new Error("The server did not return the completed session.");
 
     await processCompletedSession(completed, response.data.nextBreakType);
-    successMessage.value =
-      completed.sessionType === "Focus"
-        ? "Focus completed! Your next break has started automatically."
-        : "Break completed! Your next Focus session has started automatically.";
   } catch (error: any) {
     errorMessage.value =
       error.response?.data?.message ??
@@ -503,15 +530,20 @@ const selectPreset = async (presetName: PresetName) => {
       timerPreset: presetName,
     });
     const data = response.data.settings ?? response.data;
-    const preset = presets.find((item) => item.name === presetName)!;
+    const preset = presets.find((item) => item.name === presetName);
+    const currentSettings = settings.value;
 
     settings.value = {
       timerPreset: data.timerPreset ?? presetName,
-      focusDuration: data.focusDuration ?? preset.focus,
-      shortBreakDuration: data.shortBreakDuration ?? preset.shortBreak,
-      longBreakDuration: data.longBreakDuration ?? preset.longBreak,
+      focusDuration: data.focusDuration ?? preset?.focus ?? currentSettings.focusDuration,
+      shortBreakDuration:
+        data.shortBreakDuration ?? preset?.shortBreak ?? currentSettings.shortBreakDuration,
+      longBreakDuration:
+        data.longBreakDuration ?? preset?.longBreak ?? currentSettings.longBreakDuration,
       sessionsBeforeLongBreak:
-        data.sessionsBeforeLongBreak ?? preset.sessionsBeforeLongBreak,
+        data.sessionsBeforeLongBreak ??
+        preset?.sessionsBeforeLongBreak ??
+        currentSettings.sessionsBeforeLongBreak,
     };
 
     successMessage.value = `${presetName} preset selected.`;
@@ -545,6 +577,9 @@ onUnmounted(() => {
         <p class="eyebrow">FOCUS ON WHAT MATTERS</p>
         <h1>Pomodoro Timer</h1>
         <p class="subtitle">Take one step at a time. You've got this!</p>
+        <time class="today-date" :datetime="todayDateTime">
+          {{ todayDateLabel }}
+        </time>
       </div>
     </header>
 
@@ -666,6 +701,21 @@ onUnmounted(() => {
               long</small
             >
           </button>
+
+          <button
+            class="mode-card"
+            :class="{ selected: settings.timerPreset === 'Custom' }"
+            :disabled="!!activeSession || actionLoading"
+            @click="selectPreset('Custom')"
+          >
+            <span class="mode-icon">⚙</span>
+            <strong>Custom</strong>
+            <span>{{ settings.focusDuration }} min focus</span>
+            <small>
+              {{ settings.shortBreakDuration }} min short ·
+              {{ settings.longBreakDuration }} min long
+            </small>
+          </button>
         </div>
       </section>
 
@@ -730,6 +780,17 @@ onUnmounted(() => {
   color: #77736d;
   font-size: 11px;
   margin-top: 8px;
+}
+
+.today-date {
+  display: inline-flex;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg-accent);
+  color: var(--accent-hover);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .timer-card {
@@ -842,7 +903,7 @@ onUnmounted(() => {
 
 .mode-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-top: 17px;
 }

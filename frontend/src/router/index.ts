@@ -1,9 +1,12 @@
 import "vue-router";
+import { useAuthStore, type UserRole } from "../stores/auth";
+import api from "../services/api";
 
 declare module "vue-router" {
   interface RouteMeta {
     requiresAuth?: boolean;
     guestOnly?: boolean;
+    allowedRoles?: UserRole[];
   }
 }
 
@@ -16,6 +19,15 @@ import TasksView from "../views/TasksView.vue";
 import PomodoroView from "../views/PomodoroView.vue";
 import SettingsView from "../views/SettingsView.vue";
 import ProfileView from "../views/ProfileView.vue";
+import AdminUsersView from "../views/AdminUsersView.vue";
+import SupervisorTasksView from "../views/SupervisorTasksView.vue";
+import GuestDemoView from "../views/GuestDemoView.vue";
+
+const homeForRole = (role?: UserRole) => {
+  if (role === "Admin") return { name: "admin-users" };
+  if (role === "Supervisor") return { name: "supervisor-tasks" };
+  return { name: "dashboard" };
+};
 
 const router = createRouter({
   history: createWebHistory(),
@@ -38,6 +50,11 @@ const router = createRouter({
       meta: { guestOnly: true },
     },
     {
+      path: "/guest",
+      name: "guest-demo",
+      component: GuestDemoView,
+    },
+    {
       path: "/dashboard",
       component: AppLayout,
       meta: { requiresAuth: true },
@@ -51,11 +68,25 @@ const router = createRouter({
           path: "tasks",
           name: "tasks",
           component: TasksView,
+          meta: { allowedRoles: ["Member"] },
+        },
+        {
+          path: "team-tasks",
+          name: "supervisor-tasks",
+          component: SupervisorTasksView,
+          meta: { allowedRoles: ["Supervisor"] },
+        },
+        {
+          path: "users",
+          name: "admin-users",
+          component: AdminUsersView,
+          meta: { allowedRoles: ["Admin"] },
         },
         {
           path: "timer",
           name: "timer",
           component: PomodoroView,
+          meta: { allowedRoles: ["Member", "Supervisor"] },
         },
         {
           path: "settings",
@@ -72,15 +103,38 @@ const router = createRouter({
   ],
 });
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const token = localStorage.getItem("access_token");
+  const authStore = useAuthStore();
 
   if (to.meta.requiresAuth && !token) {
     return { name: "login" };
   }
 
+  if (token && !authStore.user) {
+    try {
+      const response = await api.get("/auth/profile");
+      authStore.setSession(token, response.data);
+    } catch (error) {
+      console.error("Gagal memuat profil untuk validasi akses:", error);
+      authStore.logout();
+      return { name: "login" };
+    }
+  }
+
   if (to.meta.guestOnly && token) {
-    return { name: "dashboard" };
+    return homeForRole(authStore.user?.role);
+  }
+
+  if (to.name === "dashboard" && authStore.user?.role !== "Member") {
+    return homeForRole(authStore.user?.role);
+  }
+
+  if (
+    to.meta.allowedRoles?.length &&
+    (!authStore.user || !to.meta.allowedRoles.includes(authStore.user.role))
+  ) {
+    return homeForRole(authStore.user?.role);
   }
 
   return true;

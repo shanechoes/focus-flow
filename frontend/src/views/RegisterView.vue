@@ -4,6 +4,10 @@ import { useRouter } from "vue-router";
 import { AxiosError } from "axios";
 
 import api from "../services/api";
+import {
+  clearGuestTasks,
+  readGuestTasks,
+} from "../utils/guestTasks";
 
 const router = useRouter();
 
@@ -34,14 +38,51 @@ async function handleRegister() {
   loading.value = true;
 
   try {
+    let guestTasks: ReturnType<typeof readGuestTasks> = [];
+    let guestTasksWarning = "";
+
+    try {
+      guestTasks = readGuestTasks();
+    } catch (error) {
+      console.error("Tugas tamu tidak dapat disiapkan untuk dipindahkan:", error);
+      guestTasksWarning =
+        " Akun tetap dibuat, tetapi tugas tamu tidak dapat dipindahkan.";
+    }
+
     await api.post("/users/register", {
       name: name.value.trim(),
       email: email.value.trim(),
       password: password.value,
+      ...(guestTasks.length > 0
+        ? {
+            guestTasks: guestTasks.map(
+              ({ title, description, deadline, priority, status }) => ({
+                title,
+                description,
+                deadline,
+                priority,
+                status,
+              }),
+            ),
+          }
+        : {}),
     });
 
-    successMessage.value =
-      "Akun berhasil dibuat! Silakan login menggunakan akun kamu.";
+    if (guestTasks.length > 0) {
+      try {
+        clearGuestTasks();
+      } catch (error) {
+        console.error("Tugas tamu berhasil dipindahkan tetapi gagal dihapus:", error);
+        guestTasksWarning =
+          " Tugas sudah dipindahkan, tetapi data lokal gagal dihapus.";
+      }
+    }
+
+    successMessage.value = guestTasksWarning
+      ? `Akun berhasil dibuat! Silakan login.${guestTasksWarning}`
+      : guestTasks.length > 0
+        ? `Akun berhasil dibuat! ${guestTasks.length} tugas tamu dipindahkan ke akun. Silakan login.`
+        : "Akun berhasil dibuat! Silakan login menggunakan akun kamu.";
 
     setTimeout(() => {
       router.push({ name: "login" });

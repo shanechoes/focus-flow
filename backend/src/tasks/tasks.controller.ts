@@ -19,11 +19,12 @@ import { UpdateTaskDto } from './dto/update-task.dto';
 import { GetTasksQueryDto } from './dto/get-tasks-query.dto';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { UserRole } from '../entities/user.entity';
 
 interface AuthenticatedRequest {
   user: {
     userId: number;
-    email: string;
+    role: UserRole;
   };
 }
 
@@ -42,6 +43,7 @@ export class TasksController {
   ) {
     return this.tasksService.findAll(
       req.user.userId,
+      req.user.role,
       filters,
     );
   }
@@ -55,6 +57,7 @@ export class TasksController {
     return this.tasksService.findOne(
       id,
       req.user.userId,
+      req.user.role,
     );
   }
 
@@ -67,6 +70,7 @@ export class TasksController {
     return this.tasksService.create(
       createTaskDto,
       req.user.userId,
+      req.user.role,
     );
   }
 
@@ -81,6 +85,7 @@ export class TasksController {
       id,
       updateTaskDto,
       req.user.userId,
+      req.user.role,
     );
   }
 
@@ -93,7 +98,20 @@ export class TasksController {
     return this.tasksService.complete(
       id,
       req.user.userId,
-      req.user.email,
+      req.user.role,
+    );
+  }
+
+  // PATCH /tasks/:id/start
+  @Patch(':id/start')
+  start(
+    @Param('id', ParseIntPipe) id: number,
+    @Request() req: AuthenticatedRequest,
+  ) {
+    return this.tasksService.start(
+      id,
+      req.user.userId,
+      req.user.role,
     );
   }
 
@@ -106,6 +124,7 @@ export class TasksController {
     return this.tasksService.restore(
       id,
       req.user.userId,
+      req.user.role,
     );
   }
 
@@ -118,6 +137,7 @@ export class TasksController {
     return this.tasksService.remove(
       id,
       req.user.userId,
+      req.user.role,
     );
   }
 }

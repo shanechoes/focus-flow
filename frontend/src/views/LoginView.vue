@@ -178,6 +178,11 @@ async function handleLogin() {
             <RouterLink to="/register">Create Account</RouterLink>
           </p>
 
+          <p class="guest-switch">
+            Just looking around?
+            <RouterLink to="/guest">Continue as guest</RouterLink>
+          </p>
+
           <div class="auth-bottom">
             FocusFlow © 2026 · Your productivity companion
           </div>
@@ -446,6 +451,24 @@ async function handleLogin() {
 }
 
 .auth-switch a:hover {
+  text-decoration: underline;
+}
+
+.guest-switch {
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: 11px;
+  margin-top: 13px;
+}
+
+.guest-switch a {
+  color: var(--accent-color);
+  font-weight: 700;
+  text-decoration: none;
+  margin-left: 4px;
+}
+
+.guest-switch a:hover {
   text-decoration: underline;
 }
 

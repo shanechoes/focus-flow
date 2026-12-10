@@ -29,7 +29,7 @@ async function handleLogin() {
     const token = response.data.access_token;
 
     if (!token) {
-      throw new Error("Token tidak ditemukan dari server.");
+      throw new Error("The server did not return an access token.");
     }
 
     // Simpan token sebelum mengambil profil
@@ -46,26 +46,26 @@ async function handleLogin() {
       authStore.logout();
 
       errorMessage.value =
-        "Login berhasil, tetapi profil gagal dimuat. Silakan coba lagi.";
+        "Sign-in succeeded, but your profile could not be loaded. Please try again.";
     }
   } catch (error) {
     if (error instanceof AxiosError) {
       if (error.response?.status === 401) {
         errorMessage.value =
-          "Email atau password salah. Periksa kembali akun kamu.";
+          "Incorrect email or password. Please check your credentials.";
       } else if (!error.response) {
         errorMessage.value =
-          "Tidak dapat terhubung ke server. Pastikan backend berjalan.";
+          "Unable to connect to the server. Please make sure the backend is running.";
       } else {
         errorMessage.value =
           error.response.data?.message ||
-          "Terjadi kesalahan. Silakan coba lagi.";
+          "An error occurred. Please try again.";
       }
     } else {
       errorMessage.value =
         error instanceof Error
           ? error.message
-          : "Terjadi kesalahan saat login.";
+          : "An error occurred while signing in.";
     }
 
     if (!localStorage.getItem("access_token") || errorMessage.value) {
@@ -222,14 +222,14 @@ async function handleLogin() {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background: linear-gradient(145deg, #f8e9e3, #fdf3ed);
+  background: linear-gradient(145deg, var(--bg-accent), var(--bg-soft));
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #554b45;
+  color: var(--text-main);
   font-size: 21px;
   font-weight: 800;
 }
@@ -252,14 +252,14 @@ async function handleLogin() {
 }
 
 .eyebrow {
-  color: #9d584e;
+  color: var(--accent-color);
   font-size: 10px;
   letter-spacing: 1.8px;
   font-weight: 800;
 }
 
 .decoration-content h1 {
-  color: #48403a;
+  color: var(--text-main);
   font-size: 43px;
   line-height: 1.2;
   letter-spacing: -1.5px;
@@ -268,11 +268,11 @@ async function handleLogin() {
 
 .decoration-content h1 span {
   display: block;
-  color: #a45e53;
+  color: var(--accent-color);
 }
 
 .decoration-content > p {
-  color: #6f665f;
+  color: var(--text-secondary);
   font-size: 13px;
   line-height: 1.9;
 }
@@ -281,17 +281,17 @@ async function handleLogin() {
   margin-top: 40px;
   padding: 22px;
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.8);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
 }
 
 .quote-icon {
-  color: #a45e53;
+  color: var(--accent-color);
   font-size: 23px;
 }
 
 .quote-card p {
-  color: #64564e;
+  color: var(--text-main);
   font-size: 12px;
   line-height: 1.8;
   margin: 10px 0;
@@ -299,12 +299,12 @@ async function handleLogin() {
 }
 
 .quote-card small {
-  color: #786a60;
+  color: var(--text-muted);
   font-size: 10px;
 }
 
 .decoration-footer {
-  color: #786a60;
+  color: var(--text-muted);
   font-size: 11px;
 }
 
@@ -360,7 +360,7 @@ async function handleLogin() {
   border-radius: 10px;
   padding: 0 14px;
   outline: none;
-  background: var(--input-bg);
+  background: var(--bg-soft);
   color: var(--text-main);
   font-size: 12px;
   transition: 0.2s;
@@ -413,7 +413,7 @@ async function handleLogin() {
 }
 
 .submit-button:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--accent-color);
   transform: translateY(-2px);
 }
 
@@ -429,8 +429,8 @@ async function handleLogin() {
 .error-message {
   padding: 12px;
   border-radius: 9px;
-  color: #b94d4d;
-  background: #fff0ed;
+  color: var(--text-main);
+  background: var(--bg-accent);
   font-size: 11px;
   line-height: 1.6;
   margin-bottom: 15px;

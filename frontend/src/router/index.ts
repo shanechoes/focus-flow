@@ -18,6 +18,7 @@ import AppLayout from "../layouts/AppLayout.vue";
 import TasksView from "../views/TasksView.vue";
 import PomodoroView from "../views/PomodoroView.vue";
 import SettingsView from "../views/SettingsView.vue";
+import MusicView from "../views/MusicView.vue";
 import ProfileView from "../views/ProfileView.vue";
 import AdminUsersView from "../views/AdminUsersView.vue";
 import SupervisorTasksView from "../views/SupervisorTasksView.vue";
@@ -87,6 +88,11 @@ const router = createRouter({
           name: "timer",
           component: PomodoroView,
           meta: { allowedRoles: ["Member", "Supervisor"] },
+        },
+        {
+          path: "music",
+          name: "music",
+          component: MusicView,
         },
         {
           path: "settings",

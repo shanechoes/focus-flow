@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import api from '../services/api';
-import { useMotivationStore } from '../stores/motivation';
 
 interface DashboardData {
   tasks?: {
@@ -31,6 +30,7 @@ const errorMessage = ref('');
 
 const dashboard = ref<DashboardData>({});
 const weeklyStatistics = ref<StatisticsData>({});
+<<<<<<< Updated upstream
 const today = new Date();
 const todayDateTime = [
   today.getFullYear(),
@@ -43,6 +43,8 @@ const todayDateLabel = today.toLocaleDateString('id-ID', {
   month: 'long',
   year: 'numeric',
 });
+=======
+>>>>>>> Stashed changes
 
 const loadDashboard = async () => {
   try {
@@ -151,18 +153,8 @@ onMounted(loadDashboard);
       <section class="welcome-card">
         <div>
           <p>WELCOME BACK!</p>
-          <h2>
-            {{ motivationStore.dailyMotivation?.motivation.quote ?? 'Make today count ✨' }}
-          </h2>
-          <span v-if="motivationStore.dailyMotivation?.motivation.author">
-            — {{ motivationStore.dailyMotivation.motivation.author }}
-          </span>
-          <span v-else-if="motivationStore.errorMessage">
-            {{ motivationStore.errorMessage }}
-          </span>
-          <span v-else-if="!motivationStore.dailyMotivation">
-            Memuat motivasi harian...
-          </span>
+          <h2>Make today count ✨</h2>
+          <span>Small progress is still progress.</span>
         </div>
         <div class="welcome-decoration">🍅</div>
       </section>

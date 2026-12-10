@@ -3,8 +3,11 @@ import {
   IsNotEmpty,
   IsOptional,
   IsEnum,
+  IsEmail,
+  IsInt,
   MaxLength,
   IsDateString,
+  Min,
 } from 'class-validator';
 
 import { TaskPriority } from '../../entities/task.entity';
@@ -19,6 +22,11 @@ export class CreateTaskDto {
   @IsOptional()
   description?: string;
 
+  @IsEmail()
+  @IsOptional()
+  @MaxLength(150)
+  supervisorEmail?: string | null;
+
   @IsDateString()
   @IsOptional()
   deadline?: string;
@@ -26,4 +34,9 @@ export class CreateTaskDto {
   @IsEnum(TaskPriority)
   @IsOptional()
   priority?: TaskPriority;
+
+  @IsInt()
+  @Min(1)
+  @IsOptional()
+  assigneeId?: number;
 }

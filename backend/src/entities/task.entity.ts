@@ -17,6 +17,7 @@ export enum TaskPriority {
 
 export enum TaskStatus {
   PENDING = 'Pending',
+  IN_PROGRESS = 'In Progress',
   COMPLETED = 'Completed',
 }
 
@@ -28,14 +29,28 @@ export class Task {
   @Column({ name: 'user_id', type: 'int', unsigned: true })
   userId: number;
 
+  @Column({ name: 'supervisor_id', type: 'int', unsigned: true, nullable: true })
+  supervisorId: number | null;
+
   @Column({ length: 150 })
   title: string;
 
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
+  @Column({
+    name: 'supervisor_email',
+    type: 'varchar',
+    length: 150,
+    nullable: true,
+  })
+  supervisorEmail: string | null;
+
   @Column({ type: 'datetime', nullable: true })
   deadline: Date | null;
+
+  @Column({ name: 'started_at', type: 'datetime', nullable: true })
+  startedAt: Date | null;
 
   @Column({
     type: 'enum',
@@ -60,4 +75,8 @@ export class Task {
   @ManyToOne(() => User, { onDelete: 'CASCADE', onUpdate: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user: User;
+
+  @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL', onUpdate: 'CASCADE' })
+  @JoinColumn({ name: 'supervisor_id' })
+  supervisor: User | null;
 }

@@ -1,19 +1,35 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import api from '../services/api';
 
 interface Task {
   id: number;
   title: string;
   description?: string | null;
+  supervisorEmail?: string | null;
   deadline?: string | null;
+  startedAt?: string | null;
+  completedAt?: string | null;
+  totalFocusSeconds?: number;
   priority: 'Low' | 'Medium' | 'High';
-  status: 'Pending' | 'Completed';
+  status: 'Pending' | 'In Progress' | 'Completed';
 }
+
+interface ActivePomodoroSession {
+  taskId?: number | null;
+  sessionType: 'Focus' | 'Short Break' | 'Long Break';
+  status: 'Running' | 'Paused' | 'Completed' | 'Interrupted';
+  remainingSeconds?: number;
+}
+
+type TaskListEntry =
+  | { type: 'day'; key: string; label: string; count: number }
+  | { type: 'task'; key: string; task: Task };
 
 interface TaskForm {
   title: string;
   description: string;
+  supervisorEmail: string;
   deadline: string;
   priority: 'Low' | 'Medium' | 'High';
 }
@@ -23,8 +39,26 @@ const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
 const formError = ref('');
+const focusTimeErrorMessage = ref('');
+const activeFocusSession = ref<ActivePomodoroSession | null>(null);
+const focusTimeSyncedAt = ref(Date.now());
+const focusTimeTick = ref(Date.now());
 
-const activeTab = ref<'Pending' | 'Completed'>('Pending');
+const today = new Date();
+const todayDateTime = [
+  today.getFullYear(),
+  String(today.getMonth() + 1).padStart(2, '0'),
+  String(today.getDate()).padStart(2, '0'),
+].join('-');
+const todayDateLabel = today.toLocaleDateString('id-ID', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+const activeTab = ref<'Pending' | 'In Progress' | 'Completed'>('Pending');
+const selectedCompletionDate = ref('recent');
 
 const showForm = ref(false);
 const editingTaskId = ref<number | null>(null);
@@ -32,6 +66,7 @@ const editingTaskId = ref<number | null>(null);
 const form = ref<TaskForm>({
   title: '',
   description: '',
+  supervisorEmail: '',
   deadline: '',
   priority: 'Medium',
 });
@@ -42,9 +77,132 @@ const filteredTasks = computed(() => {
   );
 });
 
+const getDateKey = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
+const getRecentCompletionDateKeys = () => {
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  return [getDateKey(today), getDateKey(yesterday)];
+};
+
+const completedTaskGroups = computed(() => {
+  const groups = new Map<string, { label: string; tasks: Task[] }>();
+
+  for (const task of filteredTasks.value) {
+    const completedDate = task.completedAt
+      ? new Date(task.completedAt)
+      : null;
+    const validDate =
+      completedDate && !Number.isNaN(completedDate.getTime())
+        ? completedDate
+        : null;
+    const key = validDate ? getDateKey(validDate) : 'unknown';
+
+    let label = 'Tanggal tidak tersedia';
+
+    if (validDate) {
+      const today = new Date();
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+
+      if (key === getDateKey(today)) {
+        label = 'Hari ini';
+      } else if (key === getDateKey(yesterday)) {
+        label = 'Kemarin';
+      } else {
+        label = new Date(
+          validDate.getFullYear(),
+          validDate.getMonth(),
+          validDate.getDate(),
+        ).toLocaleDateString('id-ID', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        });
+      }
+    }
+
+    const group = groups.get(key) ?? { label, tasks: [] };
+    group.tasks.push(task);
+    groups.set(key, group);
+  }
+
+  return [...groups.entries()]
+    .sort(([dateA], [dateB]) => {
+      if (dateA === 'unknown') return 1;
+      if (dateB === 'unknown') return -1;
+      return dateB.localeCompare(dateA);
+    })
+    .map(([key, group]) => ({
+      key,
+      label: group.label,
+      tasks: group.tasks.sort(
+        (taskA, taskB) =>
+          new Date(taskB.completedAt ?? 0).getTime() -
+          new Date(taskA.completedAt ?? 0).getTime(),
+      ),
+    }));
+});
+
+const olderCompletedTaskGroups = computed(() => {
+    const recentDateKeys = getRecentCompletionDateKeys();
+
+    return completedTaskGroups.value.filter(
+      group => group.key === 'unknown' || !recentDateKeys.includes(group.key),
+    );
+});
+
+const taskListEntries = computed<TaskListEntry[]>(() => {
+  if (activeTab.value !== 'Completed') {
+    return filteredTasks.value.map(task => ({
+      type: 'task',
+      key: `task-${task.id}`,
+      task,
+    }));
+  }
+
+  const visibleGroups =
+    selectedCompletionDate.value === 'recent'
+      ? completedTaskGroups.value.filter(group =>
+          getRecentCompletionDateKeys().includes(group.key),
+        )
+      : completedTaskGroups.value.filter(
+          group => group.key === selectedCompletionDate.value,
+        );
+
+  return visibleGroups.flatMap(group => [
+    {
+      type: 'day' as const,
+      key: `day-${group.key}`,
+      label: group.label,
+      count: group.tasks.length,
+    },
+    ...group.tasks.map(task => ({
+      type: 'task' as const,
+      key: `task-${task.id}`,
+      task,
+    })),
+  ]);
+});
+
 const pendingCount = computed(() => {
   return tasks.value.filter(
     task => task.status === 'Pending'
+  ).length;
+});
+
+const inProgressCount = computed(() => {
+  return tasks.value.filter(
+    task => task.status === 'In Progress'
   ).length;
 });
 
@@ -53,6 +211,13 @@ const completedCount = computed(() => {
     task => task.status === 'Completed'
   ).length;
 });
+
+const activeTaskCount = computed(
+  () => pendingCount.value + inProgressCount.value,
+);
+
+let focusTimeRefreshInterval: ReturnType<typeof setInterval> | null = null;
+let focusTimeTickInterval: ReturnType<typeof setInterval> | null = null;
 
 // Mengambil daftar tugas
 const loadTasks = async () => {
@@ -65,14 +230,57 @@ const loadTasks = async () => {
     tasks.value = Array.isArray(response.data)
       ? response.data
       : response.data.data ?? [];
+    focusTimeSyncedAt.value = Date.now();
   } catch (error: any) {
     console.error('Tasks error:', error);
 
     errorMessage.value =
       error.response?.data?.message ||
-      'Failed to load tasks.';
+      'Gagal memuat tugas. Periksa koneksi internet lalu coba lagi.';
   } finally {
     loading.value = false;
+  }
+};
+
+const refreshActiveFocusSession = async () => {
+  try {
+    const response = await api.get('/pomodoro/active');
+    activeFocusSession.value = response.data;
+    focusTimeSyncedAt.value = Date.now();
+    return true;
+  } catch (error) {
+    console.error('Active focus session refresh error:', error);
+    activeFocusSession.value = null;
+    focusTimeSyncedAt.value = Date.now();
+    return false;
+  }
+};
+
+const refreshFocusTimes = async () => {
+  try {
+    const response = await api.get('/tasks');
+    const latestTasks = Array.isArray(response.data)
+      ? response.data
+      : response.data.data ?? [];
+    const focusTimes = new Map<number, number>(
+      latestTasks.map((task: Task) => [
+        task.id,
+        task.totalFocusSeconds ?? 0,
+      ]),
+    );
+
+    tasks.value = tasks.value.map(task => ({
+      ...task,
+      totalFocusSeconds: focusTimes.get(task.id) ?? 0,
+    }));
+    const sessionSynced = await refreshActiveFocusSession();
+    focusTimeErrorMessage.value = sessionSynced
+      ? ''
+      : 'Gagal menyinkronkan timer fokus.';
+  } catch (error) {
+    console.error('Task focus time refresh error:', error);
+    focusTimeErrorMessage.value =
+      'Gagal memperbarui total waktu fokus. Coba muat ulang halaman.';
   }
 };
 
@@ -83,12 +291,27 @@ const openAddForm = () => {
   form.value = {
     title: '',
     description: '',
+    supervisorEmail: '',
     deadline: '',
     priority: 'Medium',
   };
 
   formError.value = '';
   showForm.value = true;
+};
+
+const toDateTimeLocal = (dateTime: string) => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateTime)) {
+    return `${dateTime}T00:00`;
+  }
+
+  const parsedDate = new Date(dateTime);
+  if (Number.isNaN(parsedDate.getTime())) return '';
+
+  const localDate = new Date(
+    parsedDate.getTime() - parsedDate.getTimezoneOffset() * 60_000,
+  );
+  return localDate.toISOString().slice(0, 16);
 };
 
 // Membuka formulir edit tugas
@@ -98,8 +321,9 @@ const openEditForm = (task: Task) => {
   form.value = {
     title: task.title,
     description: task.description || '',
+    supervisorEmail: task.supervisorEmail || '',
     deadline: task.deadline
-      ? String(task.deadline).slice(0, 10)
+      ? toDateTimeLocal(String(task.deadline))
       : '',
     priority: task.priority,
   };
@@ -129,7 +353,10 @@ const saveTask = async () => {
     const payload = {
       title: form.value.title.trim(),
       description: form.value.description.trim() || null,
-      deadline: form.value.deadline || null,
+      supervisorEmail: form.value.supervisorEmail.trim() || null,
+      deadline: form.value.deadline
+        ? new Date(form.value.deadline).toISOString()
+        : null,
       priority: form.value.priority,
     };
 
@@ -164,6 +391,18 @@ const completeTask = async (id: number) => {
     alert(
       error.response?.data?.message ||
       'Failed to complete task.'
+    );
+  }
+};
+
+const startTask = async (id: number) => {
+  try {
+    await api.patch(`/tasks/${id}/start`);
+    await loadTasks();
+  } catch (error: any) {
+    alert(
+      error.response?.data?.message ||
+      'Failed to start task.'
     );
   }
 };
@@ -207,14 +446,95 @@ const priorityClass = (priority: string) => {
 const formatDeadline = (deadline?: string | null) => {
   if (!deadline) return 'No deadline';
 
-  return new Date(deadline).toLocaleDateString('en-GB', {
+  return new Date(deadline).toLocaleString('en-GB', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 };
 
-onMounted(loadTasks);
+const formatCompletedAt = (completedAt?: string | null) => {
+  if (!completedAt) return 'Waktu selesai tidak tersedia';
+
+  const date = new Date(completedAt);
+  if (Number.isNaN(date.getTime())) return 'Waktu selesai tidak tersedia';
+
+  return date.toLocaleString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const formatStartedAt = (startedAt?: string | null) => {
+  if (!startedAt) return null;
+
+  const date = new Date(startedAt);
+  if (Number.isNaN(date.getTime())) return null;
+
+  return date.toLocaleString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const formatFocusTime = (seconds?: number) => {
+  const totalMinutes = Math.floor(Math.max(0, seconds ?? 0) / 60);
+  return `${totalMinutes}m`;
+};
+
+const getTaskFocusSeconds = (task: Task) => {
+  const session = activeFocusSession.value;
+  if (
+    !session ||
+    session.status !== 'Running' ||
+    session.sessionType !== 'Focus' ||
+    session.taskId !== task.id
+  ) {
+    return task.totalFocusSeconds;
+  }
+
+  const secondsSinceSync = Math.max(
+    0,
+    Math.floor((focusTimeTick.value - focusTimeSyncedAt.value) / 1000),
+  );
+  const elapsedSeconds =
+    session.remainingSeconds === undefined
+      ? secondsSinceSync
+      : Math.min(secondsSinceSync, session.remainingSeconds);
+
+  return (task.totalFocusSeconds ?? 0) + elapsedSeconds;
+};
+
+onMounted(() => {
+  void loadTasks();
+  void refreshActiveFocusSession();
+  focusTimeTickInterval = setInterval(() => {
+    focusTimeTick.value = Date.now();
+  }, 1000);
+  focusTimeRefreshInterval = setInterval(() => {
+    void refreshFocusTimes();
+  }, 15_000);
+});
+
+onUnmounted(() => {
+  if (focusTimeRefreshInterval) {
+    clearInterval(focusTimeRefreshInterval);
+    focusTimeRefreshInterval = null;
+  }
+  if (focusTimeTickInterval) {
+    clearInterval(focusTimeTickInterval);
+    focusTimeTickInterval = null;
+  }
+});
 </script>
 
 <template>
@@ -228,6 +548,9 @@ onMounted(loadTasks);
         <p class="subtitle">
           Manage your tasks and make every day productive.
         </p>
+        <time class="today-date" :datetime="todayDateTime">
+          {{ todayDateLabel }}
+        </time>
       </div>
 
       <button class="add-button" @click="openAddForm">
@@ -239,7 +562,7 @@ onMounted(loadTasks);
     <section class="task-summary">
       <div>
         <span>Active Tasks</span>
-        <strong>{{ pendingCount }}</strong>
+        <strong>{{ activeTaskCount }}</strong>
       </div>
 
       <div>
@@ -247,6 +570,10 @@ onMounted(loadTasks);
         <strong>{{ completedCount }}</strong>
       </div>
     </section>
+
+    <p v-if="focusTimeErrorMessage" class="focus-time-error">
+      {{ focusTimeErrorMessage }}
+    </p>
 
     <!-- TABS -->
     <div class="task-tabs">
@@ -259,6 +586,14 @@ onMounted(loadTasks);
       </button>
 
       <button
+        :class="{ selected: activeTab === 'In Progress' }"
+        @click="activeTab = 'In Progress'"
+      >
+        In Progress
+        <span>{{ inProgressCount }}</span>
+      </button>
+
+      <button
         :class="{ selected: activeTab === 'Completed' }"
         @click="activeTab = 'Completed'"
       >
@@ -267,26 +602,58 @@ onMounted(loadTasks);
       </button>
     </div>
 
+    <div
+      v-if="activeTab === 'Completed' && completedTaskGroups.length"
+      class="history-filter"
+    >
+      <label for="completion-date">Tampilkan riwayat task</label>
+      <select id="completion-date" v-model="selectedCompletionDate">
+        <option value="recent">Hari ini &amp; Kemarin</option>
+        <option
+          v-for="group in olderCompletedTaskGroups"
+          :key="group.key"
+          :value="group.key"
+        >
+          {{ group.label }}
+        </option>
+      </select>
+    </div>
+
     <!-- LOADING -->
-    <div v-if="loading" class="empty-state">
-      Loading tasks...
+    <div v-if="loading" class="empty-state" role="status" aria-live="polite">
+      Memuat tugas...
     </div>
 
     <!-- ERROR -->
-    <div v-else-if="errorMessage" class="error-state">
-      {{ errorMessage }}
-      <button @click="loadTasks">Try again</button>
+    <div v-else-if="errorMessage" class="error-state" role="alert">
+      <div class="error-icon" aria-hidden="true">!</div>
+      <div class="error-copy">
+        <h3>Tugas belum bisa dimuat</h3>
+        <p>{{ errorMessage }}</p>
+        <p class="error-help">
+          Periksa koneksi internet, lalu coba muat ulang daftar tugas.
+        </p>
+      </div>
+      <button @click="loadTasks" :disabled="loading">
+        {{ loading ? 'Memuat...' : 'Coba lagi' }}
+      </button>
     </div>
 
     <!-- EMPTY -->
-    <div v-else-if="filteredTasks.length === 0" class="empty-state">
+    <div v-else-if="taskListEntries.length === 0" class="empty-state">
       <div class="empty-icon">🍓</div>
 
       <h3>
         {{
           activeTab === 'Pending'
             ? 'No tasks yet'
-            : 'No completed tasks'
+            : activeTab === 'In Progress'
+              ? 'No tasks in progress'
+              : completedCount === 0
+                ? 'No completed tasks'
+                : selectedCompletionDate === 'recent'
+                  ? 'Tidak ada task selesai hari ini atau kemarin'
+                  : 'Tidak ada task selesai pada tanggal ini'
         }}
       </h3>
 
@@ -294,78 +661,133 @@ onMounted(loadTasks);
         {{
           activeTab === 'Pending'
             ? 'Add your first task and start making progress.'
-            : 'Your completed tasks will appear here.'
+            : activeTab === 'In Progress'
+              ? 'Tasks you have started will appear here.'
+              : completedCount === 0
+                ? 'Your completed tasks will appear here.'
+                : selectedCompletionDate === 'recent'
+                  ? 'Pilih tanggal lain untuk melihat riwayat sebelumnya.'
+                  : 'Pilih tanggal lain untuk melihat riwayat.'
         }}
       </p>
     </div>
 
     <!-- TASK LIST -->
     <div v-else class="task-list">
-      <article
-        v-for="task in filteredTasks"
-        :key="task.id"
-        class="task-card"
-      >
-        <div class="task-main">
-          <div class="task-title-row">
-            <h3 :class="{ completed: task.status === 'Completed' }">
-              {{ task.title }}
-            </h3>
+      <template v-for="entry in taskListEntries" :key="entry.key">
+        <div v-if="entry.type === 'day'" class="task-day-heading">
+          <h2>{{ entry.label }}</h2>
+          <span>{{ entry.count }} tugas</span>
+        </div>
 
-            <span
-              class="priority-badge"
-              :class="priorityClass(task.priority)"
+        <article v-else class="task-card">
+          <div class="task-main">
+            <div class="task-title-row">
+              <h3 :class="{ completed: entry.task.status === 'Completed' }">
+                {{ entry.task.title }}
+              </h3>
+
+              <span
+                class="priority-badge"
+                :class="priorityClass(entry.task.priority)"
+              >
+                {{ entry.task.priority }}
+              </span>
+              <span
+                class="status-badge"
+                :class="entry.task.status.toLowerCase().replace(' ', '-')"
+              >
+                {{
+                  entry.task.status === 'In Progress'
+                    ? 'Sedang dalam proses'
+                    : entry.task.status === 'Pending'
+                      ? 'Belum dimulai'
+                      : 'Selesai'
+                }}
+              </span>
+            </div>
+
+            <p
+              v-if="entry.task.description"
+              class="task-description"
             >
-              {{ task.priority }}
-            </span>
+              {{ entry.task.description }}
+            </p>
+
+            <p
+              v-if="entry.task.supervisorEmail"
+              class="task-supervisor-email"
+            >
+              Email atasan: {{ entry.task.supervisorEmail }}
+            </p>
+
+            <div class="task-meta">
+              <span v-if="formatStartedAt(entry.task.startedAt)">
+                ▶ Mulai: {{ formatStartedAt(entry.task.startedAt) }}
+              </span>
+              <span v-if="entry.task.status === 'Completed'">
+                ✓ Selesai: {{ formatCompletedAt(entry.task.completedAt) }}
+              </span>
+              <span v-else>
+                ◷ {{ formatDeadline(entry.task.deadline) }}
+              </span>
+              <span>
+                ⏱ Focus time: {{ formatFocusTime(getTaskFocusSeconds(entry.task)) }}
+              </span>
+            </div>
           </div>
 
-          <p
-            v-if="task.description"
-            class="task-description"
-          >
-            {{ task.description }}
-          </p>
+          <div class="task-actions">
+            <button
+              v-if="entry.task.status !== 'Completed'"
+              class="edit-button"
+              @click="openEditForm(entry.task)"
+            >
+              Edit
+            </button>
 
-          <div class="task-meta">
-            <span>◷ {{ formatDeadline(task.deadline) }}</span>
+            <button
+              v-if="entry.task.status === 'Pending'"
+              class="progress-button"
+              @click="startTask(entry.task.id)"
+            >
+              ▶ Start
+            </button>
+
+            <button
+              v-if="entry.task.status !== 'Completed'"
+              class="complete-button"
+              @click="completeTask(entry.task.id)"
+            >
+              ✓ Complete
+            </button>
+
+            <button
+              v-if="entry.task.status === 'In Progress'"
+              class="restore-button"
+              @click="restoreTask(entry.task.id)"
+            >
+              ↶ Back to Tasks
+            </button>
+
+            <button
+              v-else-if="entry.task.status === 'Completed'"
+              class="restore-button"
+              @click="restoreTask(entry.task.id)"
+            >
+              ↶ Restore
+            </button>
+
+            <button
+              class="delete-button"
+              title="Delete task"
+              @click="deleteTask(entry.task.id)"
+            >
+              ×
+            </button>
           </div>
-        </div>
-
-        <div class="task-actions">
-          <button
-            v-if="task.status === 'Pending'"
-            class="edit-button"
-            @click="openEditForm(task)"
-          >
-            Edit
-          </button>
-
-          <button
-            v-if="task.status === 'Pending'"
-            class="complete-button"
-            @click="completeTask(task.id)"
-          >
-            ✓ Complete
-          </button>
-
-          <button
-            v-else
-            class="restore-button"
-            @click="restoreTask(task.id)"
-          >
-            ↶ Restore
-          </button>
-
-          <button
-            class="delete-button"
-            title="Delete task"
-            @click="deleteTask(task.id)"
-          >
-            ×
-          </button>
-        </div>
-      </article>
+        </article>
+      </template>
     </div>
 
     <!-- ADD / EDIT MODAL -->
@@ -424,15 +846,31 @@ onMounted(loadTasks);
           </div>
 
           <div class="form-group">
+            <label for="task-supervisor-email">
+              Email atasan / pemberi tugas
+              <span>(Opsional)</span>
+            </label>
+
+            <input
+              id="task-supervisor-email"
+              v-model="form.supervisorEmail"
+              type="email"
+              autocomplete="email"
+              placeholder="nama@perusahaan.com"
+              maxlength="150"
+            />
+          </div>
+
+          <div class="form-group">
             <label for="task-deadline">
-              Deadline
+              Deadline date &amp; time
               <span>(Optional)</span>
             </label>
 
             <input
               id="task-deadline"
               v-model="form.deadline"
-              type="date"
+              type="datetime-local"
             />
           </div>
 
@@ -499,7 +937,7 @@ onMounted(loadTasks);
 }
 
 .eyebrow {
-  color: #d58d7e;
+  color: #a96559;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -512,8 +950,19 @@ onMounted(loadTasks);
 
 .subtitle {
   font-size: 11px;
-  color: #aaa39a;
+  color: #77736d;
   margin-top: 8px;
+}
+
+.today-date {
+  display: inline-flex;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg-accent);
+  color: var(--accent-hover);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .add-button,
@@ -521,10 +970,15 @@ onMounted(loadTasks);
   border: none;
   border-radius: 9px;
   padding: 11px 15px;
-  background: #e99b8b;
+  background: #ad665b;
   color: white;
   font-size: 11px;
   cursor: pointer;
+}
+
+.add-button:hover,
+.save-button:hover:not(:disabled) {
+  background: #9d584e;
 }
 
 .task-summary {
@@ -543,7 +997,7 @@ onMounted(loadTasks);
 
 .task-summary span {
   display: block;
-  color: #aaa39a;
+  color: #817a72;
   font-size: 10px;
 }
 
@@ -564,16 +1018,16 @@ onMounted(loadTasks);
   background: none;
   border: none;
   padding: 12px 2px;
-  color: #aaa39a;
+  color: #817a72;
   font-size: 12px;
   border-bottom: 2px solid transparent;
   cursor: pointer;
 }
 
 .task-tabs button.selected {
-  color: #d58d7e;
+  color: #9d584e;
   font-weight: 600;
-  border-bottom-color: #e99b8b;
+  border-bottom-color: #ad665b;
 }
 
 .task-tabs span {
@@ -581,10 +1035,58 @@ onMounted(loadTasks);
   font-size: 10px;
 }
 
+.history-filter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: -5px 0 18px;
+}
+
+.history-filter label {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.history-filter select {
+  min-width: 190px;
+  max-width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-size: 11px;
+}
+
 .task-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.task-day-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 12px;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.task-day-heading:first-child {
+  margin-top: 0;
+}
+
+.task-day-heading h2 {
+  color: var(--text-main);
+  font-size: 14px;
+  text-transform: capitalize;
+}
+
+.task-day-heading span {
+  color: var(--text-secondary);
+  font-size: 11px;
 }
 
 .task-card {
@@ -616,7 +1118,7 @@ onMounted(loadTasks);
 
 .task-title-row h3.completed {
   text-decoration: line-through;
-  color: #aaa39a;
+  color: #77736d;
 }
 
 .priority-badge {
@@ -625,32 +1127,69 @@ onMounted(loadTasks);
   font-size: 9px;
 }
 
+.status-badge {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 9px;
+}
+
+.status-badge.pending {
+  color: #8a641e;
+  background: #fbf3df;
+}
+
+.status-badge.in-progress {
+  color: #6e5a92;
+  background: #f1edf8;
+}
+
+.status-badge.completed {
+  color: #4f7655;
+  background: #edf5ec;
+}
+
 .priority-badge.high {
-  color: #c86f66;
+  color: #a44f47;
   background: #fff0ed;
 }
 
 .priority-badge.medium {
-  color: #b58b43;
+  color: #8a641e;
   background: #fbf3df;
 }
 
 .priority-badge.low {
-  color: #739b79;
+  color: #4f7655;
   background: #edf5ec;
 }
 
 .task-description {
   font-size: 11px;
-  color: #99928a;
+  color: #77736d;
   margin-top: 9px;
   line-height: 1.5;
 }
 
+.task-supervisor-email {
+  margin-top: 8px;
+  color: #77736d;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
 .task-meta {
-  color: #aaa39a;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #817a72;
   font-size: 10px;
   margin-top: 12px;
+}
+
+.focus-time-error {
+  margin-bottom: 12px;
+  color: #b75d51;
+  font-size: 11px;
 }
 
 .task-actions {
@@ -669,23 +1208,28 @@ onMounted(loadTasks);
 }
 
 .edit-button {
-  background: #f2edf9;
-  color: #8d7caf;
+  background: #f1edf8;
+  color: #6e5a92;
 }
 
 .complete-button {
-  background: #eaf3e9;
-  color: #729477;
+  background: #edf5ec;
+  color: #4e7655;
+}
+
+.progress-button {
+  background: #f1edf8;
+  color: #6e5a92;
 }
 
 .restore-button {
-  background: #f0ebfa;
-  color: #8d7caf;
+  background: #f1edf8;
+  color: #6e5a92;
 }
 
 .delete-button {
   background: #fff0ed;
-  color: #cb8074;
+  color: #a85e54;
   font-size: 16px !important;
 }
 
@@ -695,7 +1239,7 @@ onMounted(loadTasks);
   background: white;
   border: 1px solid #f0ece6;
   border-radius: 13px;
-  color: #aaa39a;
+  color: #77736d;
 }
 
 .empty-icon {
@@ -714,20 +1258,65 @@ onMounted(loadTasks);
 }
 
 .error-state {
-  background: #fff0ed;
-  color: #b75d51;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
   padding: 18px;
-  border-radius: 10px;
-  font-size: 12px;
+  border: 1px solid #f1d2cc;
+  border-radius: 12px;
+  background: #fff8f6;
+  color: #8d4941;
 }
 
 .error-state button {
-  display: block;
-  margin-top: 12px;
-  padding: 8px 12px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 9px 13px;
   border: none;
   border-radius: 7px;
+  background: #ad665b;
+  color: white;
   cursor: pointer;
+}
+
+.error-state button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.error-icon {
+  display: grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f9e4df;
+  font-weight: 700;
+}
+
+.error-copy {
+  min-width: 0;
+}
+
+.error-copy h3 {
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+
+.error-copy p {
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.error-copy .error-help {
+  margin-top: 4px;
+  color: #96746f;
+}
+
+.error-state button:hover:not(:disabled) {
+  background: #9d584e;
 }
 
 /* MODAL */
@@ -789,7 +1378,7 @@ onMounted(loadTasks);
 }
 
 .form-group label span {
-  color: #aaa39a;
+  color: #817a72;
   font-weight: 400;
 }
 
@@ -848,8 +1437,40 @@ onMounted(loadTasks);
 }
 
 @media (max-width: 600px) {
+  .page-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
   .page-header h1 {
     font-size: 23px;
+  }
+
+  .add-button {
+    align-self: flex-start;
+  }
+
+  .task-tabs {
+    gap: 16px;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .task-summary {
+    gap: 8px;
+  }
+
+  .task-summary div {
+    padding: 12px;
+  }
+
+  .history-filter {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .history-filter select {
+    width: 100%;
   }
 
   .task-card {
@@ -859,11 +1480,24 @@ onMounted(loadTasks);
 
   .task-actions {
     width: 100%;
-    justify-content: flex-end;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .task-actions button {
+    min-height: 38px;
   }
 
   .task-modal {
     padding: 20px;
+  }
+
+  .error-state {
+    flex-wrap: wrap;
+  }
+
+  .error-state button {
+    margin-left: 36px;
   }
 }
 </style>

@@ -1,6 +1,7 @@
 import {
-  IsString,
+  IsEmail,
   IsNotEmpty,
+  IsString,
   MaxLength,
 } from 'class-validator';
 
@@ -9,4 +10,9 @@ export class UpdateProfileDto {
   @IsNotEmpty()
   @MaxLength(100)
   name: string;
+
+  @IsEmail()
+  @IsNotEmpty()
+  @MaxLength(150)
+  email: string;
 }

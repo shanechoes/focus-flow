@@ -1,12 +1,36 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException } from '@nestjs/common';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { compare, hash } from 'bcryptjs';
+import { TaskStatus } from '../entities/task.entity';
+import { User, UserRole } from '../entities/user.entity';
 import { UsersService } from './users.service';
 
 describe('UsersService', () => {
   let service: UsersService;
+  let userRepository: {
+    count: jest.Mock;
+    findOne: jest.Mock;
+    save: jest.Mock;
+    manager: { transaction: jest.Mock };
+  };
 
   beforeEach(async () => {
+    userRepository = {
+      count: jest.fn(),
+      findOne: jest.fn(),
+      save: jest.fn(),
+      manager: { transaction: jest.fn() },
+    };
+
     const module: TestingModule = await Test.createTestingModule({
-      providers: [UsersService],
+      providers: [
+        UsersService,
+        {
+          provide: getRepositoryToken(User),
+          useValue: userRepository,
+        },
+      ],
     }).compile();
 
     service = module.get<UsersService>(UsersService);
@@ -14,5 +38,157 @@ describe('UsersService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('updates the profile name and email', async () => {
+    const user = {
+      id: 1,
+      name: 'Old name',
+      email: 'old@example.com',
+      role: UserRole.MEMBER,
+      profilePhoto: null,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    userRepository.findOne
+      .mockResolvedValueOnce(user)
+      .mockResolvedValueOnce(user);
+    userRepository.save.mockImplementation(async (savedUser) => savedUser);
+
+    const result = await service.updateProfile(
+      1,
+      '  New name  ',
+      '  new@example.com  ',
+    );
+
+    expect(user.name).toBe('New name');
+    expect(user.email).toBe('new@example.com');
+    expect(result.user).toMatchObject({
+      id: 1,
+      name: 'New name',
+      email: 'new@example.com',
+      role: UserRole.MEMBER,
+    });
+  });
+
+  it('rejects an email already used by another account', async () => {
+    userRepository.findOne
+      .mockResolvedValueOnce({ id: 1, name: 'Member' })
+      .mockResolvedValueOnce({ id: 2 });
+
+    await expect(
+      service.updateProfile(1, 'Member', 'taken@example.com'),
+    ).rejects.toThrow('Email sudah digunakan pengguna lain.');
+    expect(userRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('rejects a password change when the current password is incorrect', async () => {
+    userRepository.findOne.mockResolvedValue({
+      id: 1,
+      password: await hash('current-password', 10),
+    });
+
+    await expect(
+      service.updatePassword(1, 'incorrect-password', 'new-password'),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(userRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('stores the new password as a hash after verifying the current password', async () => {
+    const user = {
+      id: 1,
+      password: await hash('current-password', 10),
+    };
+    userRepository.findOne.mockResolvedValue(user);
+    userRepository.save.mockImplementation(async (savedUser) => savedUser);
+
+    await service.updatePassword(1, 'current-password', 'new-password');
+
+    expect(await compare('new-password', user.password)).toBe(true);
+    expect(userRepository.save).toHaveBeenCalledWith(user);
+  });
+
+  it('prevents the last admin from demoting themselves', async () => {
+    userRepository.findOne.mockResolvedValue({
+      id: 1,
+      role: UserRole.ADMIN,
+    });
+    userRepository.count.mockResolvedValue(1);
+
+    await expect(
+      service.updateRole(1, UserRole.MEMBER, 1),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(userRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('allows an admin to promote a member', async () => {
+    const member = {
+      id: 2,
+      name: 'Member',
+      email: 'member@example.com',
+      role: UserRole.MEMBER,
+    };
+    userRepository.findOne.mockResolvedValue(member);
+    userRepository.save.mockImplementation(async (user) => user);
+
+    await expect(
+      service.updateRole(2, UserRole.SUPERVISOR, 1),
+    ).resolves.toEqual({
+      id: 2,
+      name: 'Member',
+      email: 'member@example.com',
+      role: UserRole.SUPERVISOR,
+    });
+  });
+
+  it('imports guest tasks into the new account in the registration transaction', async () => {
+    const newUser = {
+      id: 7,
+      name: 'New user',
+      email: 'new@example.com',
+      password: 'hashed-password',
+      role: UserRole.MEMBER,
+    };
+    const transactionalUsers = {
+      findOne: jest.fn().mockResolvedValue(null),
+      create: jest.fn((user) => user),
+      save: jest.fn().mockResolvedValue(newUser),
+    };
+    const transactionalTasks = {
+      create: jest.fn((task) => task),
+      save: jest.fn(async (tasks) => tasks),
+    };
+    const manager = {
+      getRepository: jest.fn((entity) =>
+        entity === User ? transactionalUsers : transactionalTasks,
+      ),
+    };
+    userRepository.manager.transaction.mockImplementation(
+      async (callback) => callback(manager),
+    );
+
+    const result = await service.register({
+      name: 'New user',
+      email: 'new@example.com',
+      password: 'strong-password',
+      guestTasks: [
+        {
+          title: 'Guest task',
+          status: TaskStatus.PENDING,
+        },
+      ],
+    });
+
+    expect(transactionalTasks.save).toHaveBeenCalledWith([
+      expect.objectContaining({
+        title: 'Guest task',
+        userId: 7,
+        supervisorId: null,
+        status: TaskStatus.PENDING,
+      }),
+    ]);
+    expect(result.user).toMatchObject({
+      id: 7,
+      role: UserRole.MEMBER,
+    });
   });
 });

@@ -27,7 +27,7 @@ const successMessage = ref("");
 
 async function searchYouTube() {
   if (keyword.value.trim().length < 2) {
-    errorMessage.value = "Masukkan minimal 2 karakter.";
+    errorMessage.value = "Enter at least 2 characters.";
     return;
   }
 
@@ -42,7 +42,7 @@ async function searchYouTube() {
     youtubeResults.value = response.data.items ?? [];
   } catch (error: any) {
     errorMessage.value =
-      error.response?.data?.message ?? "Gagal mencari musik YouTube.";
+      error.response?.data?.message ?? "Failed to search YouTube music.";
   } finally {
     loading.value = false;
   }
@@ -50,7 +50,7 @@ async function searchYouTube() {
 
 function playYouTube(item: MusicItem) {
   if (!item.videoId) {
-    errorMessage.value = "Video YouTube tidak memiliki ID yang valid.";
+    errorMessage.value = "This YouTube video does not have a valid ID.";
     return;
   }
 
@@ -72,7 +72,7 @@ async function loadMyMusic() {
     myMusic.value = response.data;
   } catch (error: any) {
     errorMessage.value =
-      error.response?.data?.message ?? "Gagal memuat koleksi musik.";
+      error.response?.data?.message ?? "Failed to load your music library.";
   }
 }
 
@@ -93,11 +93,11 @@ async function uploadMusic(event: Event) {
   try {
     await api.post("/music/upload", formData);
 
-    successMessage.value = "Musik berhasil diunggah!";
+    successMessage.value = "Music uploaded successfully!";
     await loadMyMusic();
   } catch (error: any) {
     errorMessage.value =
-      error.response?.data?.message ?? "Gagal mengunggah musik.";
+      error.response?.data?.message ?? "Failed to upload music.";
   } finally {
     uploading.value = false;
     input.value = "";
@@ -128,7 +128,7 @@ function playLocalMusic(item: MusicItem) {
 }
 
 async function deleteMusic(item: MusicItem) {
-  if (!window.confirm(`Hapus musik "${item.title}"?`)) return;
+  if (!window.confirm(`Delete "${item.title}"?`)) return;
 
   try {
     await api.delete(`/music/${item.id}`);
@@ -141,11 +141,11 @@ async function deleteMusic(item: MusicItem) {
       musicStore.clearCurrentMusic();
     }
 
-    successMessage.value = "Musik berhasil dihapus.";
+    successMessage.value = "Music deleted successfully.";
     await loadMyMusic();
   } catch (error: any) {
     errorMessage.value =
-      error.response?.data?.message ?? "Gagal menghapus musik.";
+      error.response?.data?.message ?? "Failed to delete music.";
   }
 }
 
@@ -368,8 +368,19 @@ onMounted(loadMyMusic);
 
 /* MUSIC SECTION */
 .music-list,
-.player-card,
+.player-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 17px;
+  margin-bottom: 18px;
+}
+
 .upload-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 12px;
@@ -378,11 +389,16 @@ onMounted(loadMyMusic);
 }
 
 .music-list h2,
-.player-card h2,
-.upload-card h2 {
+.player-card h2 {
   color: var(--text-main);
   font-size: 14px;
   margin: 0 0 15px;
+}
+
+.upload-card h2 {
+  color: var(--text-main);
+  font-size: 14px;
+  margin: 0 0 6px;
 }
 
 .player-card p,
@@ -405,8 +421,7 @@ onMounted(loadMyMusic);
   border-bottom: none;
 }
 
-.music-item img,
-.music-icon {
+.music-item img {
   width: 58px;
   height: 48px;
   object-fit: cover;
@@ -415,6 +430,10 @@ onMounted(loadMyMusic);
 }
 
 .music-icon {
+  width: 58px;
+  height: 48px;
+  border-radius: 8px;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   background: var(--bg-accent);
@@ -457,17 +476,6 @@ onMounted(loadMyMusic);
 }
 
 /* UPLOAD */
-.upload-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-}
-
-.upload-card h2 {
-  margin-bottom: 6px;
-}
-
 .upload-button {
   border: none;
   border-radius: 9px;
@@ -530,6 +538,7 @@ onMounted(loadMyMusic);
 .local-progress {
   width: 100%;
   box-sizing: border-box;
+  margin-top: 15px;
 }
 
 .local-player-art {
@@ -542,15 +551,6 @@ onMounted(loadMyMusic);
   background: var(--bg-accent);
   color: var(--accent-color);
   font-size: 38px;
-}
-
-.local-player-info {
-  min-width: 0;
-}
-
-.local-player-info h2 {
-  overflow-wrap: anywhere;
-  margin-bottom: 7px;
 }
 
 .local-player-info p {
@@ -582,11 +582,6 @@ onMounted(loadMyMusic);
 }
 
 /* LOCAL MUSIC PROGRESS */
-.local-progress {
-  width: 100%;
-  margin-top: 15px;
-}
-
 .local-progress input {
   width: 100%;
   height: 5px;

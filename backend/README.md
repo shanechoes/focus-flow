@@ -31,6 +31,26 @@
 $ npm install
 ```
 
+## User roles
+
+Apply `migrations/2026-12-08-add-user-roles-and-task-assignment.sql` to the
+MySQL database. New registrations receive the Member role. To bootstrap the
+first Admin, run the following once with that account's email:
+
+```sql
+UPDATE users SET role = 'Admin' WHERE email = 'admin@example.com';
+```
+
+Admins can then assign the Supervisor role from the Users page. Supervisors
+can assign tasks to Members, and Members can manage their own tasks. Guest
+access is a read-only demo and does not create an account or save data.
+
+## Task supervisor email field
+
+Apply the SQL migration in `migrations/2026-12-07-add-supervisor-email-to-tasks.sql`
+to the existing MySQL database before restarting the backend. Tasks can store
+the supervisor's email address, but completion notifications are not sent.
+
 ## Compile and run the project
 
 ```bash

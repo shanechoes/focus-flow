@@ -10,6 +10,8 @@ import {
   UploadedFile,
   BadRequestException,
   StreamableFile,
+  Param,
+  ParseIntPipe,
 } from '@nestjs/common';
 
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -22,12 +24,18 @@ import { extname, join } from 'path';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { UpdatePasswordDto } from './dto/update-password.dto';
+import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { UserRole } from '../entities/user.entity';
 
 interface AuthenticatedRequest {
   user: {
     userId: number;
     email: string;
+    role: UserRole;
   };
 }
 
@@ -38,6 +46,35 @@ export class UsersController {
   @Get('count')
   async getUserCount(): Promise<number> {
     return this.usersService.getUserCount();
+  }
+
+  @Get('team-members')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.SUPERVISOR)
+  async getTeamMembers() {
+    return this.usersService.findMembers();
+  }
+
+  @Get('admin/users')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async listUsers() {
+    return this.usersService.listUsers();
+  }
+
+  @Patch('admin/users/:id/role')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async updateUserRole(
+    @Param('id', ParseIntPipe) userId: number,
+    @Req() req: AuthenticatedRequest,
+    @Body() updateUserRoleDto: UpdateUserRoleDto,
+  ) {
+    return this.usersService.updateRole(
+      userId,
+      updateUserRoleDto.role,
+      req.user.userId,
+    );
   }
 
   @Post('register')
@@ -60,6 +97,20 @@ export class UsersController {
     return this.usersService.updateProfile(
       req.user.userId,
       updateProfileDto.name,
+      updateProfileDto.email,
+    );
+  }
+
+  @Patch('profile/password')
+  @UseGuards(JwtAuthGuard)
+  async updatePassword(
+    @Req() req: AuthenticatedRequest,
+    @Body() updatePasswordDto: UpdatePasswordDto,
+  ) {
+    return this.usersService.updatePassword(
+      req.user.userId,
+      updatePasswordDto.currentPassword,
+      updatePasswordDto.newPassword,
     );
   }
 

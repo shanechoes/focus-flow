@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";
+import { AxiosError } from "axios";
 import api from "../services/api";
-import { useMusicStore } from "../stores/music";
-import GlobalMusicPlayer from "../components/GlobalMusicPlayer.vue";
+import { useAuthStore } from "../stores/auth";
 
 import {
   prepareTimerSound,
@@ -26,12 +26,39 @@ interface PomodoroSession {
 }
 
 const route = useRoute();
+const authStore = useAuthStore();
 
-const musicStore = useMusicStore();
+const sidebarProfilePhotoUrl = ref<string | null>(null);
+let isLayoutMounted = false;
 
-const currentMusic = computed(() => musicStore.currentMusic);
+const releaseSidebarProfilePhotoUrl = () => {
+  if (sidebarProfilePhotoUrl.value) {
+    URL.revokeObjectURL(sidebarProfilePhotoUrl.value);
+    sidebarProfilePhotoUrl.value = null;
+  }
+};
 
-const isMusicPlaying = computed(() => musicStore.isPlaying);
+const loadSidebarProfilePhoto = async () => {
+  try {
+    const response = await api.get("/users/profile/photo", {
+      params: { _: Date.now() },
+      responseType: "blob",
+    });
+
+    if (!isLayoutMounted) return;
+
+    const nextPhotoUrl = URL.createObjectURL(response.data);
+    releaseSidebarProfilePhotoUrl();
+    sidebarProfilePhotoUrl.value = nextPhotoUrl;
+  } catch (error) {
+    if (error instanceof AxiosError && error.response?.status === 404) {
+      releaseSidebarProfilePhotoUrl();
+      return;
+    }
+
+    console.error("Gagal mengambil foto profil sidebar:", error);
+  }
+};
 
 // Menerapkan tema ke seluruh aplikasi
 const applyTheme = (theme: Theme) => {
@@ -63,6 +90,11 @@ const isTimerPage = computed(() => {
 // MINI TIMER
 const miniSession = ref<PomodoroSession | null>(null);
 const miniRemainingSeconds = ref(0);
+const miniLinkedTaskName = ref<string | null>(null);
+const miniSelectedTaskId = ref<number | null>(null);
+const miniSelectedTaskName = ref<string | null>(null);
+const miniTaskLoading = ref(false);
+const miniTaskError = ref(false);
 
 const miniSettings = ref({
   timerPreset: "Pomodoro",
@@ -73,8 +105,10 @@ const miniSettings = ref({
 
 const miniLoading = ref(true);
 const miniError = ref(false);
+const completionToast = ref("");
 
 let miniInterval: ReturnType<typeof setInterval> | null = null;
+let completionToastTimeout: ReturnType<typeof setTimeout> | null = null;
 let isCheckingSession = false;
 let isTransitioning = false;
 let lastFocusTaskId: number | null = null;
@@ -82,6 +116,19 @@ let lastFocusTaskId: number | null = null;
 const miniIsRunning = computed(() => miniSession.value?.status === "Running");
 
 const miniIsPaused = computed(() => miniSession.value?.status === "Paused");
+
+const miniTaskId = computed(() =>
+  miniSession.value?.sessionType === "Focus"
+    ? (miniSession.value.taskId ?? miniSelectedTaskId.value)
+    : null,
+);
+
+const miniTaskLabel = computed(() => {
+  if (miniTaskId.value === null) return null;
+  if (miniTaskLoading.value) return "Loading task...";
+  if (miniTaskError.value) return "Unable to load linked task.";
+  return miniLinkedTaskName.value;
+});
 
 const miniMode = computed(
   () => miniSession.value?.sessionType ?? "Ready to focus",
@@ -109,6 +156,37 @@ const formatMiniTime = (seconds: number) => {
   return `${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 };
 
+const showCompletionToast = (sessionType: SessionType) => {
+  if (completionToastTimeout) {
+    clearTimeout(completionToastTimeout);
+  }
+
+  completionToast.value =
+    sessionType === "Focus"
+      ? "Sesi fokus selesai! Waktunya istirahat."
+      : "Waktu istirahat selesai! Saatnya kembali fokus.";
+
+  completionToastTimeout = setTimeout(() => {
+    completionToast.value = "";
+    completionToastTimeout = null;
+  }, 5_000);
+};
+
+const handlePomodoroSessionCompleted = (event: Event) => {
+  if (!(event instanceof CustomEvent)) return;
+
+  const sessionType = event.detail;
+  if (
+    sessionType !== "Focus" &&
+    sessionType !== "Short Break" &&
+    sessionType !== "Long Break"
+  ) {
+    return;
+  }
+
+  showCompletionToast(sessionType);
+};
+
 const miniProgress = computed(() => {
   if (!miniSession.value) return 0;
 
@@ -121,6 +199,76 @@ const miniProgress = computed(() => {
     Math.min(100, ((total - miniRemainingSeconds.value) / total) * 100),
   );
 });
+
+const handlePomodoroTaskLinked = (event: Event) => {
+  if (!(event instanceof CustomEvent)) return;
+
+  const detail: unknown = event.detail;
+  if (!detail || typeof detail !== "object") return;
+
+  const taskId = (detail as Record<string, unknown>).taskId;
+  const taskName = (detail as Record<string, unknown>).taskName;
+  if (
+    (taskId !== null && typeof taskId !== "number") ||
+    (taskName !== null && typeof taskName !== "string")
+  ) {
+    return;
+  }
+
+  miniSelectedTaskId.value = taskId;
+  miniSelectedTaskName.value =
+    typeof taskName === "string" && taskName.trim()
+      ? taskName
+      : null;
+};
+
+watch(
+  miniTaskId,
+  async (taskId, _previousTaskId, onCleanup) => {
+    let cancelled = false;
+    onCleanup(() => {
+      cancelled = true;
+    });
+
+    miniLinkedTaskName.value = null;
+    miniTaskError.value = false;
+    miniTaskLoading.value = taskId !== null;
+
+    if (taskId === null) return;
+
+    if (
+      miniSelectedTaskId.value === taskId &&
+      miniSelectedTaskName.value
+    ) {
+      miniLinkedTaskName.value = miniSelectedTaskName.value;
+      miniTaskLoading.value = false;
+      return;
+    }
+
+    try {
+      const response = await api.get(`/tasks/${taskId}`);
+      const title = response.data?.title;
+
+      if (typeof title !== "string" || !title.trim()) {
+        throw new Error("The linked task title was not returned.");
+      }
+
+      if (!cancelled) {
+        miniLinkedTaskName.value = title;
+      }
+    } catch (error) {
+      if (cancelled) return;
+
+      console.error("Mini timer task loading error:", error);
+      miniTaskError.value = true;
+    } finally {
+      if (!cancelled) {
+        miniTaskLoading.value = false;
+      }
+    }
+  },
+  { immediate: true },
+);
 
 const calculateMiniRemaining = (session: PomodoroSession) => {
   const planned = session.plannedDurationSeconds;
@@ -162,6 +310,7 @@ const startNextMiniSession = async (
   if (isTransitioning) return;
 
   isTransitioning = true;
+  showCompletionToast(completed.sessionType);
 
   try {
     if (completed.sessionType === "Focus") {
@@ -205,9 +354,6 @@ const startNextMiniSession = async (
       lastFocusTaskId = nextSession.taskId ?? null;
     }
 
-    if (nextType === "Focus" && completed.sessionType === "Long Break") {
-      lastFocusTaskId = null;
-    }
   } catch (error) {
     console.error("Mini timer transition error:", error);
     miniError.value = true;
@@ -252,6 +398,8 @@ const loadMiniSession = async () => {
     } else {
       miniSession.value = null;
       miniRemainingSeconds.value = 0;
+      miniSelectedTaskId.value = null;
+      miniSelectedTaskName.value = null;
     }
 
     miniError.value = false;
@@ -331,6 +479,15 @@ const unlockTimerSound = () => {
 };
 
 onMounted(async () => {
+  isLayoutMounted = true;
+  window.addEventListener("profile-photo-updated", loadSidebarProfilePhoto);
+  window.addEventListener("pomodoro-task-linked", handlePomodoroTaskLinked);
+  window.addEventListener(
+    "pomodoro-session-completed",
+    handlePomodoroSessionCompleted,
+  );
+  void loadSidebarProfilePhoto();
+
   applyTheme("Light");
   await loadAppTheme();
 
@@ -346,15 +503,39 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  isLayoutMounted = false;
+  window.removeEventListener("profile-photo-updated", loadSidebarProfilePhoto);
+  window.removeEventListener(
+    "pomodoro-task-linked",
+    handlePomodoroTaskLinked,
+  );
+  window.removeEventListener(
+    "pomodoro-session-completed",
+    handlePomodoroSessionCompleted,
+  );
+  releaseSidebarProfilePhotoUrl();
+
   window.removeEventListener("pointerdown", unlockTimerSound);
   window.removeEventListener("keydown", unlockTimerSound);
 
   stopMiniPolling();
+  if (completionToastTimeout) {
+    clearTimeout(completionToastTimeout);
+  }
 });
 </script>
 
 <template>
   <div class="app-layout" :class="{ 'timer-page': isTimerPage }">
+    <div
+      v-if="completionToast"
+      class="completion-toast"
+      role="status"
+      aria-live="polite"
+    >
+      {{ completionToast }}
+    </div>
+
     <!-- SIDEBAR -->
     <aside class="sidebar">
       <div class="brand">
@@ -369,6 +550,7 @@ onUnmounted(() => {
         <p class="nav-label">MENU</p>
 
         <RouterLink
+          v-if="authStore.user?.role === 'Member'"
           to="/dashboard"
           class="nav-item"
           active-class="dashboard-parent-active"
@@ -378,20 +560,46 @@ onUnmounted(() => {
           Dashboard
         </RouterLink>
 
-        <RouterLink to="/dashboard/tasks" class="nav-item">
+        <RouterLink
+          v-if="authStore.user?.role === 'Member'"
+          to="/dashboard/tasks"
+          class="nav-item"
+        >
           <span>☷</span>
           Tasks
         </RouterLink>
 
-        <RouterLink to="/dashboard/timer" class="nav-item">
+        <RouterLink
+          v-if="authStore.user?.role === 'Supervisor'"
+          to="/dashboard/team-tasks"
+          class="nav-item"
+        >
+          <span>☷</span>
+          Team Tasks
+        </RouterLink>
+
+        <RouterLink
+          v-if="authStore.user?.role === 'Admin'"
+          to="/dashboard/users"
+          class="nav-item"
+        >
+          <span>◎</span>
+          Users
+        </RouterLink>
+
+        <RouterLink
+          v-if="authStore.user?.role !== 'Admin'"
+          to="/dashboard/timer"
+          class="nav-item"
+        >
           <span>◷</span>
           Timer
         </RouterLink>
 
-        <RouterLink to="/dashboard/music" class="nav-item">
+        <div class="nav-item">
           <span>♫</span>
           Music
-        </RouterLink>
+        </div>
       </div>
 
       <div class="sidebar-bottom">
@@ -400,20 +608,23 @@ onUnmounted(() => {
           Settings
         </RouterLink>
 
-        <div class="nav-item">
-          <span>◎</span>
+        <RouterLink to="/dashboard/profile" class="nav-item profile-nav-item">
+          <img
+            v-if="sidebarProfilePhotoUrl"
+            class="profile-nav-avatar"
+            :src="sidebarProfilePhotoUrl"
+            alt=""
+          />
+          <span v-else>◎</span>
           Profile
-        </div>
+        </RouterLink>
       </div>
     </aside>
 
-    <!-- AREA KONTEN -->
     <main class="workspace">
       <RouterView />
     </main>
 
-    <!-- PANEL POMODORO KEDUA -->
-    <!-- Hanya tampil selain halaman Timer -->
     <aside v-if="!isTimerPage" class="pomodoro-panel">
       <div class="panel-heading">
         <span>FOCUS TIMER</span>
@@ -476,6 +687,9 @@ onUnmounted(() => {
               : "Start a session from Timer"
         }}
       </p>
+      <p v-if="miniTaskLabel" class="mini-linked-task">
+        Task: {{ miniTaskLabel }}
+      </p>
     </aside>
 
     <!-- PANEL KANAN: MOTIVASI DAN MUSIK -->
@@ -488,8 +702,29 @@ onUnmounted(() => {
         <p class="quote-author">— FocusFlow</p>
       </section>
 
-      <!-- Kartu Musik -->
-      <GlobalMusicPlayer />
+      <section class="music-card">
+        <p class="card-label">NOW PLAYING</p>
+
+        <div class="album-art">♫</div>
+
+        <h3>Lofi Beats</h3>
+        <p class="music-artist">FocusFlow Playlist</p>
+
+        <div class="music-progress">
+          <div></div>
+        </div>
+
+        <div class="music-time">
+          <span>0:00</span>
+          <span>0:00</span>
+        </div>
+
+        <div class="music-controls">
+          <span>◀</span>
+          <span class="play-button">▶</span>
+          <span>▶</span>
+        </div>
+      </section>
     </aside>
   </div>
 </template>
@@ -511,6 +746,11 @@ onUnmounted(() => {
 
 /* SIDEBAR */
 .sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  overflow-y: auto;
   background: var(--bg-card);
   border-right: 1px solid var(--border-color);
   padding: 28px 18px;
@@ -569,6 +809,20 @@ onUnmounted(() => {
   font-size: 18px;
 }
 
+.profile-nav-avatar {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-nav-item {
+  padding-top: 14px;
+  padding-bottom: 14px;
+  font-size: 14px;
+}
+
 .nav-item.router-link-active {
   background: var(--bg-accent);
   color: var(--accent-hover);
@@ -587,6 +841,22 @@ a {
 .workspace {
   min-width: 0;
   padding: 35px 28px;
+}
+
+.completion-toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1200;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 14px 18px;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent-hover);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
 }
 
 /* POMODORO PANEL KEDUA */
@@ -627,6 +897,14 @@ a {
   margin-top: 25px;
   color: var(--text-muted);
   font-size: 10px;
+}
+
+.mini-linked-task {
+  margin-top: 8px;
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .strawberry-mascot {
@@ -753,60 +1031,8 @@ a {
   background: var(--bg-soft);
   display: grid;
   place-items: center;
-  overflow: hidden;
   font-size: 45px;
   color: var(--accent-hover);
-}
-
-.album-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.now-playing-title {
-  font-size: 14px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
-
-.music-artist {
-  color: var(--text-muted);
-  font-size: 10px;
-  margin-top: 5px;
-  overflow-wrap: anywhere;
-}
-
-.music-source {
-  display: inline-block;
-  margin-top: 12px;
-  padding: 5px 9px;
-  border-radius: 6px;
-  background: var(--bg-accent);
-  color: var(--accent-color);
-  font-size: 9px;
-  font-weight: 600;
-}
-
-.music-status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  margin-top: 18px;
-  color: var(--text-secondary);
-  font-size: 10px;
-}
-
-.status-indicator {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--text-muted);
-}
-
-.status-indicator.playing {
-  background: #78a17b;
 }
 
 .music-card h3 {
@@ -915,6 +1141,13 @@ a {
     padding: 25px 18px;
   }
 
+  .completion-toast {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+    max-width: none;
+  }
+
   /* Motivasi dan musik tetap terlihat di halaman Timer */
   .app-layout.timer-page {
     grid-template-columns: 75px minmax(0, 1fr);
@@ -932,6 +1165,77 @@ a {
   .app-layout.timer-page .music-card {
     margin-bottom: 0;
     min-width: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .app-layout,
+  .app-layout.timer-page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .nav-section {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .nav-label {
+    display: none;
+  }
+
+  .nav-item {
+    flex: 0 0 auto;
+    justify-content: center;
+    gap: 6px;
+    margin: 0;
+    padding: 9px 10px;
+    font-size: 11px;
+  }
+
+  .nav-item span {
+    font-size: 16px;
+  }
+
+  .sidebar-bottom {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 4px;
+    margin-top: 0;
+  }
+
+  .workspace {
+    flex: 1;
+    min-width: 0;
+    padding: 20px 14px;
+  }
+
+  .app-layout .right-panel,
+  .app-layout.timer-page .right-panel {
+    display: none;
   }
 }
 </style>

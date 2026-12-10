@@ -9,6 +9,10 @@ interface YouTubePlayer {
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
   getDuration(): number;
+  getVideoData(): {
+    isLiveContent?: boolean;
+    isLive?: boolean;
+  };
   destroy(): void;
 }
 
@@ -55,6 +59,7 @@ let loadId = 0;
 const youtubeContainer = ref<HTMLDivElement | null>(null);
 const loading = ref(false);
 const errorMessage = ref("");
+const isLiveStream = ref(false);
 
 const currentMusic = computed(() => musicStore.currentMusic);
 
@@ -72,12 +77,24 @@ const progress = computed(() => {
 });
 
 function formatTime(seconds: number): string {
-  if (!Number.isFinite(seconds)) return "0:00";
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return "0:00";
+  }
 
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = Math.floor(seconds % 60);
+  const totalSeconds = Math.floor(seconds);
 
-  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const remainingSeconds = totalSeconds % 60;
+
+  const formattedMinutes = String(minutes).padStart(2, "0");
+  const formattedSeconds = String(remainingSeconds).padStart(2, "0");
+
+  if (hours > 0) {
+    return `${hours}:${formattedMinutes}:${formattedSeconds}`;
+  }
+
+  return `${minutes}:${formattedSeconds}`;
 }
 
 function loadYouTubeApi(): Promise<void> {
@@ -128,6 +145,19 @@ function startYouTubeProgress() {
     const time = youtubePlayer.getCurrentTime();
     const total = youtubePlayer.getDuration();
 
+    const videoData = youtubePlayer.getVideoData();
+
+    // YouTube Live dapat memiliki durasi berupa waktu sejak siaran dimulai.
+    // Durasi lebih dari 24 jam juga dianggap sebagai Live.
+    const isLive =
+      videoData?.isLiveContent === true ||
+      videoData?.isLive === true ||
+      total > 24 * 60 * 60;
+
+    if (isLive) {
+      isLiveStream.value = true;
+    }
+
     musicStore.updateProgress(time, total);
   }, 500);
 }
@@ -175,10 +205,15 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
         onReady: (event) => {
           if (currentLoadId !== loadId) return;
 
-          musicStore.updateProgress(
-            event.target.getCurrentTime(),
-            event.target.getDuration(),
-          );
+          const videoData = event.target.getVideoData();
+          const total = event.target.getDuration();
+
+          isLiveStream.value =
+            videoData?.isLiveContent === true ||
+            videoData?.isLive === true ||
+            total > 24 * 60 * 60;
+
+          musicStore.updateProgress(event.target.getCurrentTime(), total);
 
           if (musicStore.isPlaying) {
             event.target.playVideo();
@@ -341,6 +376,7 @@ watch(
 
     errorMessage.value = "";
     loading.value = false;
+    isLiveStream.value = false;
     musicStore.updateProgress(0, 0);
 
     if (!music) return;
@@ -386,7 +422,6 @@ onBeforeUnmount(() => {
   destroyYouTubePlayer();
 });
 </script>
-
 <template>
   <section class="global-music-card">
     <div class="music-heading">
@@ -463,19 +498,29 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-if="isYouTubeMusic" class="youtube-controls">
-        <input
-          type="range"
-          min="0"
-          max="100"
-          :value="progress"
-          class="progress-slider"
-          :disabled="!duration"
-          @input="seekMusic"
-        />
+        <!-- Tampilan video biasa -->
+        <template v-if="!isLiveStream">
+          <input
+            type="range"
+            min="0"
+            max="100"
+            :value="progress"
+            class="progress-slider"
+            :disabled="!duration"
+            @input="seekMusic"
+          />
 
-        <div class="time-labels">
-          <span>{{ formatTime(currentTime) }}</span>
-          <span>{{ formatTime(duration) }}</span>
+          <div class="time-labels">
+            <span>{{ formatTime(currentTime) }}</span>
+            <span>{{ formatTime(duration) }}</span>
+          </div>
+        </template>
+
+        <!-- Tampilan khusus YouTube Live -->
+        <div v-else class="live-status">
+          <span class="live-indicator"></span>
+          <strong>LIVE</strong>
+          <span>Live stream</span>
         </div>
 
         <p class="youtube-hint">
@@ -525,8 +570,8 @@ onBeforeUnmount(() => {
 .playing-indicator {
   padding: 5px 8px;
   border-radius: 20px;
-  background: var(--accent-soft, #f5e5df);
-  color: var(--accent-color, #d58d7e);
+  background: var(--bg-accent);
+  color: var(--accent-color);
   font-size: 9px;
   font-weight: 700;
 }
@@ -538,7 +583,7 @@ onBeforeUnmount(() => {
 
 .empty-icon {
   font-size: 30px;
-  color: var(--accent-color, #d58d7e);
+  color: var(--accent-color);
 }
 
 .empty-player p {
@@ -573,8 +618,8 @@ onBeforeUnmount(() => {
 .placeholder-thumbnail {
   display: grid;
   place-items: center;
-  background: var(--accent-soft, #f5e5df);
-  color: var(--accent-color, #d58d7e);
+  background: var(--bg-accent);
+  color: var(--accent-color);
   font-size: 24px;
 }
 
@@ -642,7 +687,7 @@ onBeforeUnmount(() => {
 
 .progress-slider {
   width: 100%;
-  accent-color: var(--accent-color, #d58d7e);
+  accent-color: var(--accent-color);
   cursor: pointer;
 }
 
@@ -670,14 +715,14 @@ onBeforeUnmount(() => {
 
 .play-button {
   margin-top: 12px;
-  background: var(--accent-color, #d58d7e);
+  background: var(--accent-color);
   color: white;
 }
 
 .stop-button {
   margin-top: 12px;
-  background: var(--accent-soft, #f5e5df);
-  color: var(--text-primary);
+  background: var(--bg-soft);
+  color: var(--text-main);
 }
 
 .player-message,
@@ -686,7 +731,31 @@ onBeforeUnmount(() => {
 }
 
 .player-error {
-  color: #c75c5c;
+  color: var(--accent-color);
+}
+
+.live-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 0;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.live-status strong {
+  color: var(--accent-color);
+  font-size: 11px;
+  letter-spacing: 0.8px;
+}
+
+.live-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-color);
+  display: inline-block;
 }
 
 .title-marquee {

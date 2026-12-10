@@ -99,8 +99,8 @@ const loadSettings = async () => {
       sessionsBeforeLongBreak: pomodoroResponse.data.sessionsBeforeLongBreak,
     };
   } catch (error) {
-    console.error("Gagal mengambil Settings:", error);
-    errorMessage.value = "Gagal mengambil pengaturan. Silakan coba lagi.";
+    console.error("Failed to load settings:", error);
+    errorMessage.value = "Failed to load settings. Please try again.";
   } finally {
     loading.value = false;
   }
@@ -125,7 +125,7 @@ const savePomodoroSettings = async () => {
     settings.focusDuration < 1 ||
     settings.focusDuration > 180
   ) {
-    errorMessage.value = "Focus Duration harus antara 1–180 menit.";
+    errorMessage.value = "Focus duration must be between 1–180 minutes.";
     return;
   }
 
@@ -134,7 +134,7 @@ const savePomodoroSettings = async () => {
     settings.shortBreakDuration < 1 ||
     settings.shortBreakDuration > 60
   ) {
-    errorMessage.value = "Short Break harus antara 1–60 menit.";
+    errorMessage.value = "Short break must be between 1–60 minutes.";
     return;
   }
 
@@ -143,7 +143,7 @@ const savePomodoroSettings = async () => {
     settings.longBreakDuration < 1 ||
     settings.longBreakDuration > 120
   ) {
-    errorMessage.value = "Long Break harus antara 1–120 menit.";
+    errorMessage.value = "Long break must be between 1–120 minutes.";
     return;
   }
 
@@ -152,7 +152,7 @@ const savePomodoroSettings = async () => {
     settings.sessionsBeforeLongBreak < 1 ||
     settings.sessionsBeforeLongBreak > 10
   ) {
-    errorMessage.value = "Jumlah sesi harus antara 1–10.";
+    errorMessage.value = "Number of sessions must be between 1–10.";
     return;
   }
 
@@ -167,12 +167,12 @@ const savePomodoroSettings = async () => {
       sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
     });
 
-    successMessage.value = "Pengaturan Pomodoro berhasil disimpan.";
+    successMessage.value = "Pomodoro settings saved successfully.";
   } catch (error: any) {
-    console.error("Gagal menyimpan Pomodoro Settings:", error);
+    console.error("Failed to save Pomodoro settings:", error);
 
     errorMessage.value =
-      error.response?.data?.message || "Gagal menyimpan pengaturan Pomodoro.";
+      error.response?.data?.message || "Failed to save Pomodoro settings.";
   } finally {
     savingPomodoro.value = false;
   }
@@ -190,12 +190,12 @@ const saveTheme = async () => {
 
     applyTheme(theme.value);
 
-    successMessage.value = "Tema berhasil disimpan.";
+    successMessage.value = "Theme saved successfully.";
   } catch (error: any) {
-    console.error("Gagal menyimpan tema:", error);
+    console.error("Failed to save theme:", error);
 
     errorMessage.value =
-      error.response?.data?.message || "Gagal menyimpan tema.";
+      error.response?.data?.message || "Failed to save theme.";
   } finally {
     savingTheme.value = false;
   }
@@ -255,11 +255,11 @@ const saveSoundSettings = () => {
     setTimerSoundEnabled(soundEnabled.value);
     setTimerSoundVolume(soundVolume.value);
 
-    successMessage.value = "Sound Settings berhasil disimpan.";
+    successMessage.value = "Sound settings saved successfully.";
   } catch (error) {
-    console.error("Gagal menyimpan Sound Settings:", error);
+    console.error("Failed to save sound settings:", error);
 
-    errorMessage.value = "Gagal menyimpan pengaturan suara di browser.";
+    errorMessage.value = "Failed to save sound settings in your browser.";
   } finally {
     savingSound.value = false;
   }
@@ -659,6 +659,7 @@ onMounted(() => {
 <style scoped>
 .settings-page {
   width: 100%;
+  color: var(--text-main);
 }
 
 .settings-header {
@@ -673,7 +674,7 @@ onMounted(() => {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
-  color: var(--accent-color, #d58d7e);
+  color: var(--accent-color);
   margin-bottom: 10px;
 }
 
@@ -684,7 +685,7 @@ onMounted(() => {
 }
 
 .subtitle {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 12px;
   margin-top: 8px;
 }
@@ -692,7 +693,7 @@ onMounted(() => {
 .refresh-button {
   border: 1px solid var(--border-color);
   background: var(--bg-card);
-  color: var(--text-secondary, #77736d);
+  color: var(--text-secondary);
   padding: 10px 14px;
   border-radius: 9px;
   font-size: 11px;
@@ -727,7 +728,7 @@ onMounted(() => {
 }
 
 .section-heading span {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 10px;
 }
 
@@ -742,12 +743,22 @@ onMounted(() => {
 
 .purple {
   background: var(--bg-soft);
-  color: #9885bd;
+  color: var(--text-secondary);
 }
 
 .yellow {
   background: var(--bg-soft);
-  color: #c49d4c;
+  color: var(--text-secondary);
+}
+
+.peach {
+  background: var(--bg-accent);
+  color: var(--accent-color);
+}
+
+.green {
+  background: var(--bg-soft);
+  color: var(--text-secondary);
 }
 
 .setting-group {
@@ -772,7 +783,7 @@ onMounted(() => {
 
 .setting-title > span {
   font-size: 10px;
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
 }
 
 .preset-grid {
@@ -798,13 +809,13 @@ onMounted(() => {
 
 .preset-card:hover,
 .theme-card:hover {
-  border-color: var(--accent-color, #e5b1a4);
+  border-color: var(--accent-color);
 }
 
 .preset-card.selected,
 .theme-card.selected {
-  border: 1.5px solid var(--accent-color, #df9b8d);
-  background: var(--bg-soft);
+  border: 1.5px solid var(--accent-color);
+  background: var(--bg-accent);
 }
 
 .preset-icon {
@@ -818,12 +829,12 @@ onMounted(() => {
 
 .preset-description {
   font-size: 9px;
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
 }
 
 .selected-label {
   font-size: 9px;
-  color: var(--accent-color, #ce8d7f);
+  color: var(--accent-color);
   font-weight: 700;
 }
 
@@ -834,7 +845,7 @@ onMounted(() => {
 }
 
 .duration-card {
-  background: var(--bg-main);
+  background: var(--bg-soft);
   border: 1px solid var(--border-color);
   border-radius: 12px;
   padding: 15px;
@@ -847,14 +858,6 @@ onMounted(() => {
   place-items: center;
   border-radius: 10px;
   margin-bottom: 13px;
-}
-
-.peach {
-  background: var(--bg-soft);
-}
-
-.green {
-  background: var(--bg-soft);
 }
 
 .duration-card > label {
@@ -880,28 +883,27 @@ onMounted(() => {
   font-size: 13px;
   color: var(--text-main);
   background: var(--bg-card);
-  outline: none;
 }
 
 .duration-input input:disabled {
   background: var(--bg-soft);
-  color: var(--text-secondary, #8d877f);
+  color: var(--text-muted);
 }
 
 .duration-input span {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 10px;
 }
 
 .duration-card small {
   display: block;
   margin-top: 9px;
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 9px;
 }
 
 .field-description {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-secondary);
   font-size: 10px;
   margin: -5px 0 13px;
 }
@@ -918,7 +920,7 @@ onMounted(() => {
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   border-radius: 8px;
-  color: var(--text-main);
+  color: var(--text-secondary);
   font-size: 17px;
   cursor: pointer;
 }
@@ -936,7 +938,7 @@ onMounted(() => {
 }
 
 .interval-control span {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-secondary);
   font-size: 10px;
 }
 
@@ -951,14 +953,14 @@ onMounted(() => {
 }
 
 .section-footer > span {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 10px;
 }
 
 .save-button {
   border: none;
-  background: var(--accent-color, #df9b8d);
-  color: white;
+  background: var(--accent-color);
+  color: var(--bg-card);
   padding: 11px 17px;
   border-radius: 9px;
   font-size: 11px;
@@ -968,7 +970,7 @@ onMounted(() => {
 }
 
 .save-button:hover {
-  background: var(--accent-color, #d58d7e);
+  background: var(--accent-color);
 }
 
 .save-button:disabled {
@@ -1001,7 +1003,7 @@ onMounted(() => {
 }
 
 .theme-card small {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 9px;
 }
 
@@ -1069,18 +1071,17 @@ onMounted(() => {
 
 .message {
   text-align: center;
-  color: var(--text-secondary, #aaa39a);
-  background: var(--bg-card);
+  color: var(--text-secondary);
 }
 
 .error-message {
-  background: var(--bg-soft);
-  color: #b75d51;
+  background: var(--bg-accent);
+  color: var(--text-main);
 }
 
 .success-message {
   background: var(--bg-soft);
-  color: #668d69;
+  color: var(--text-secondary);
 }
 
 /* SOUND SETTINGS */
@@ -1091,7 +1092,7 @@ onMounted(() => {
   align-items: center;
   gap: 15px;
   padding: 16px;
-  background: var(--bg-main);
+  background: var(--bg-soft);
   border: 1px solid var(--border-color);
   border-radius: 11px;
 }
@@ -1108,7 +1109,7 @@ onMounted(() => {
 }
 
 .sound-info span {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 10px;
 }
 
@@ -1144,13 +1145,13 @@ onMounted(() => {
   width: 17px;
   left: 3px;
   bottom: 3px;
-  background: white;
+  background: var(--bg-card);
   border-radius: 50%;
   transition: 0.2s;
 }
 
 .switch input:checked + .switch-slider {
-  background: var(--accent-color, #df9b8d);
+  background: var(--accent-color);
 }
 
 .switch input:checked + .switch-slider::before {
@@ -1173,13 +1174,13 @@ onMounted(() => {
 }
 
 .volume-heading strong {
-  color: var(--accent-color, #d58d7e);
+  color: var(--accent-color);
   font-size: 12px;
 }
 
 .volume-slider {
   width: 100%;
-  accent-color: var(--accent-color, #df9b8d);
+  accent-color: var(--accent-color);
   cursor: pointer;
 }
 
@@ -1191,7 +1192,7 @@ onMounted(() => {
 .volume-labels {
   display: flex;
   justify-content: space-between;
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 9px;
   margin-top: 5px;
 }
@@ -1205,7 +1206,7 @@ onMounted(() => {
   gap: 15px;
   padding: 16px;
   margin-top: 22px;
-  background: var(--bg-soft);
+  background: var(--bg-accent);
   border: 1px solid var(--border-color);
   border-radius: 11px;
 }
@@ -1216,7 +1217,7 @@ onMounted(() => {
 }
 
 .sound-test-area p {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-secondary);
   font-size: 10px;
   margin-top: 6px;
 }
@@ -1224,7 +1225,7 @@ onMounted(() => {
 .test-sound-button {
   border: 1px solid var(--border-color);
   background: var(--bg-card);
-  color: var(--accent-color, #c98577);
+  color: var(--accent-color);
   padding: 10px 13px;
   border-radius: 9px;
   font-size: 10px;
@@ -1234,7 +1235,7 @@ onMounted(() => {
 }
 
 .test-sound-button:hover {
-  background: var(--bg-soft);
+  background: var(--bg-accent);
 }
 
 .test-sound-button:disabled {

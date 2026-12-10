@@ -34,6 +34,14 @@ export class Task {
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
+  @Column({
+    name: 'supervisor_email',
+    type: 'varchar',
+    length: 150,
+    nullable: true,
+  })
+  supervisorEmail: string | null;
+
   @Column({ type: 'datetime', nullable: true })
   deadline: Date | null;
 

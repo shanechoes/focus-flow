@@ -9,14 +9,15 @@ interface DashboardData {
     pending?: number;
     completed?: number;
   };
-  pomodoro?: {
-    totalSessions?: number;
-    totalFocusMinutes?: number;
+  focus?: {
+    sessionsToday?: number;
+    totalFocusMinutesToday?: number;
   };
 }
 
 interface StatisticsData {
   data?: Array<{
+    period?: string;
     date?: string;
     label?: string;
     focusSessions?: number;
@@ -30,7 +31,18 @@ const errorMessage = ref('');
 
 const dashboard = ref<DashboardData>({});
 const weeklyStatistics = ref<StatisticsData>({});
-const motivationStore = useMotivationStore();
+const today = new Date();
+const todayDateTime = [
+  today.getFullYear(),
+  String(today.getMonth() + 1).padStart(2, '0'),
+  String(today.getDate()).padStart(2, '0'),
+].join('-');
+const todayDateLabel = today.toLocaleDateString('id-ID', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
 
 const loadDashboard = async () => {
   try {
@@ -67,6 +79,42 @@ const formatMinutes = (minutes: number = 0) => {
   return `${remainingMinutes} menit`;
 };
 
+const parseActivityDate = (value?: string) => {
+  if (!value) return null;
+
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+
+  if (!match) return null;
+
+  const [, year, month, day] = match;
+  return new Date(Number(year), Number(month) - 1, Number(day));
+};
+
+const formatActivityDate = (value?: string) => {
+  const date = parseActivityDate(value);
+
+  if (!date) return 'Tanggal tidak tersedia';
+
+  return date.toLocaleDateString('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  });
+};
+
+const formatFullActivityDate = (value?: string) => {
+  const date = parseActivityDate(value);
+
+  if (!date) return 'Tanggal tidak tersedia';
+
+  return date.toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+};
+
 onMounted(loadDashboard);
 </script>
 
@@ -79,6 +127,9 @@ onMounted(loadDashboard);
         <p class="subtitle">
           Track your progress and keep moving forward.
         </p>
+        <time class="today-date" :datetime="todayDateTime">
+          {{ todayDateLabel }}
+        </time>
       </div>
 
       <button class="refresh-button" @click="loadDashboard">
@@ -140,17 +191,17 @@ onMounted(loadDashboard);
           <article class="stat-card">
             <div class="stat-icon purple">◷</div>
             <p>Focus Sessions</p>
-            <h3>{{ dashboard.pomodoro?.totalSessions ?? 0 }}</h3>
-            <span>Completed sessions</span>
+            <h3>{{ dashboard.focus?.sessionsToday ?? 0 }}</h3>
+            <span>Sessions completed today</span>
           </article>
 
           <article class="stat-card">
             <div class="stat-icon yellow">⌛</div>
             <p>Focus Time</p>
             <h3 class="focus-time">
-              {{ formatMinutes(dashboard.pomodoro?.totalFocusMinutes) }}
+              {{ formatMinutes(dashboard.focus?.totalFocusMinutesToday) }}
             </h3>
-            <span>Total focus duration</span>
+            <span>Focus duration today</span>
           </article>
         </div>
       </section>
@@ -174,11 +225,14 @@ onMounted(loadDashboard);
         <div v-else class="activity-list">
           <div
             v-for="(item, index) in weeklyStatistics.data"
-            :key="item.date ?? index"
+            :key="item.period ?? item.date ?? index"
             class="activity-row"
           >
-            <span class="activity-date">
-              {{ item.label ?? item.date ?? `Day ${index + 1}` }}
+            <span
+              class="activity-date"
+              :title="formatFullActivityDate(item.period ?? item.date)"
+            >
+              {{ item.label ?? formatActivityDate(item.period ?? item.date) }}
             </span>
 
             <div class="activity-bar-background">
@@ -242,6 +296,17 @@ onMounted(loadDashboard);
   margin-top: 8px;
 }
 
+.today-date {
+  display: inline-flex;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg-accent);
+  color: var(--accent-color);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .refresh-button {
   border: 1px solid var(--border-color);
   background: var(--bg-card);
@@ -274,7 +339,6 @@ onMounted(loadDashboard);
   font-size: 21px;
   color: var(--text-main);
   margin: 12px 0 7px;
-  color: var(--text-main);
 }
 
 .welcome-card span {
@@ -302,7 +366,6 @@ onMounted(loadDashboard);
   font-size: 16px;
   color: var(--text-main);
   margin-bottom: 5px;
-  color: var(--text-main);
 }
 
 .section-heading span {
@@ -340,17 +403,17 @@ onMounted(loadDashboard);
 
 .green {
   background: var(--bg-soft);
-  color: #78a17b;
+  color: var(--text-secondary);
 }
 
 .purple {
   background: var(--bg-soft);
-  color: #9885bd;
+  color: var(--text-secondary);
 }
 
 .yellow {
   background: var(--bg-soft);
-  color: #c49d4c;
+  color: var(--text-secondary);
 }
 
 .stat-card p {
@@ -362,7 +425,6 @@ onMounted(loadDashboard);
   font-size: 25px;
   color: var(--text-main);
   margin: 8px 0;
-  color: var(--text-main);
 }
 
 .stat-card span {
@@ -400,7 +462,7 @@ onMounted(loadDashboard);
 
 .activity-row {
   display: grid;
-  grid-template-columns: 75px minmax(40px, 1fr) 50px;
+  grid-template-columns: 90px minmax(40px, 1fr) 50px;
   align-items: center;
   gap: 10px;
 }
@@ -411,7 +473,7 @@ onMounted(loadDashboard);
   color: var(--text-secondary, #99928a);
 }
 
-.activity-value {
+.activity-row > span:last-child {
   text-align: right;
 }
 
@@ -424,7 +486,7 @@ onMounted(loadDashboard);
 
 .activity-bar {
   height: 100%;
-  background: var(--accent-color, #e99b8b);
+  background: var(--accent-color);
   border-radius: 20px;
 }
 
@@ -437,8 +499,8 @@ onMounted(loadDashboard);
 }
 
 .error-message {
-  background: var(--bg-soft);
-  color: #b75d51;
+  background: var(--bg-accent);
+  color: var(--text-main);
   border-radius: 10px;
   padding: 18px;
   font-size: 12px;
@@ -452,7 +514,7 @@ onMounted(loadDashboard);
   border: 1px solid var(--border-color);
   border-radius: 7px;
   background: var(--bg-card);
-  color: var(--text-main);
+  color: var(--accent-color);
   cursor: pointer;
 }
 

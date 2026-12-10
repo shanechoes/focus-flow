@@ -1,5 +1,6 @@
 import {
   Injectable,
+  BadRequestException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
@@ -13,7 +14,7 @@ import { resolve } from 'path';
 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { hash } from 'bcryptjs';
+import { compare, hash } from 'bcryptjs';
 
 import { User } from '../entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -110,6 +111,40 @@ export class UsersService {
       message: 'Profil berhasil diperbarui.',
       user: userWithoutPassword,
     };
+  }
+
+  async updatePassword(
+    userId: number,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    const user = await this.userRepository.findOne({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new NotFoundException('Pengguna tidak ditemukan.');
+    }
+
+    const currentPasswordValid = await compare(
+      currentPassword,
+      user.password,
+    );
+
+    if (!currentPasswordValid) {
+      throw new BadRequestException('Password saat ini tidak sesuai.');
+    }
+
+    if (await compare(newPassword, user.password)) {
+      throw new BadRequestException(
+        'Password baru harus berbeda dari password saat ini.',
+      );
+    }
+
+    user.password = await hash(newPassword, 10);
+    await this.userRepository.save(user);
+
+    return { message: 'Password berhasil diperbarui.' };
   }
 
   // Mengunggah atau mengganti foto profil

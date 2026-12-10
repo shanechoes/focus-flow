@@ -749,6 +749,7 @@ onUnmounted(() => {
 <style scoped>
 .pomodoro-page {
   width: 100%;
+  color: var(--text-main);
 }
 
 .page-header {
@@ -756,7 +757,7 @@ onUnmounted(() => {
 }
 
 .eyebrow {
-  color: var(--accent-color, #d58d7e);
+  color: var(--accent-color);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -769,7 +770,7 @@ onUnmounted(() => {
 }
 
 .subtitle {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 11px;
   margin-top: 8px;
 }
@@ -791,7 +792,7 @@ onUnmounted(() => {
 }
 
 .mode-label {
-  color: var(--accent-color, #d58d7e);
+  color: var(--accent-color);
   font-size: 12px;
   font-weight: 600;
 }
@@ -806,14 +807,14 @@ onUnmounted(() => {
 }
 
 .timer-description {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-secondary);
   font-size: 11px;
 }
 
 .progress-track {
   width: 85%;
   height: 7px;
-  background: var(--border-color);
+  background: var(--bg-soft);
   border-radius: 20px;
   margin-top: 28px;
   overflow: hidden;
@@ -821,7 +822,7 @@ onUnmounted(() => {
 
 .progress-fill {
   height: 100%;
-  background: var(--accent-color, #e99b8b);
+  background: var(--accent-color);
   border-radius: 20px;
   transition: width 0.3s linear;
 }
@@ -843,18 +844,18 @@ onUnmounted(() => {
 }
 
 .primary-button {
-  background: var(--accent-color, #e99b8b);
-  color: white;
+  background: var(--accent-color);
+  color: var(--bg-card);
 }
 
 .secondary-button {
   background: var(--bg-soft);
-  color: #729477;
+  color: var(--text-secondary);
 }
 
 .interrupt-button {
-  background: var(--bg-soft);
-  color: #c86f66;
+  background: var(--bg-accent);
+  color: var(--accent-color);
 }
 
 .timer-buttons button:disabled {
@@ -865,7 +866,7 @@ onUnmounted(() => {
 .task-caption {
   margin-top: 22px;
   font-size: 10px;
-  color: var(--text-muted, #aaa39a);
+  color: var(--text-secondary);
 }
 
 .mode-section {
@@ -878,7 +879,7 @@ onUnmounted(() => {
 }
 
 .mode-section > p {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-secondary);
   font-size: 11px;
   margin-top: 6px;
 }
@@ -904,8 +905,8 @@ onUnmounted(() => {
 }
 
 .mode-card.selected {
-  border: 1.5px solid var(--accent-color, #e99b8b);
-  background: var(--bg-soft);
+  border: 1.5px solid var(--accent-color);
+  background: var(--bg-accent);
 }
 
 .mode-card:disabled {
@@ -923,12 +924,12 @@ onUnmounted(() => {
 }
 
 .mode-card > span:last-child {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 9px;
 }
 
 .mode-card small {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 9px;
   line-height: 1.4;
 }
@@ -945,8 +946,8 @@ onUnmounted(() => {
   display: block;
   font-size: 11px;
   font-weight: 600;
-  margin-bottom: 10px;
   color: var(--text-main);
+  margin-bottom: 10px;
 }
 
 .task-selection select {
@@ -954,14 +955,13 @@ onUnmounted(() => {
   padding: 11px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: var(--bg-main);
+  background: var(--bg-soft);
   font-size: 11px;
   color: var(--text-main);
-  outline: none;
 }
 
 .task-selection p {
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 10px;
   margin-top: 9px;
 }
@@ -982,7 +982,7 @@ onUnmounted(() => {
 
 .session-info span {
   display: block;
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-muted);
   font-size: 10px;
 }
 
@@ -1005,13 +1005,12 @@ onUnmounted(() => {
 
 .message {
   text-align: center;
-  color: var(--text-secondary, #aaa39a);
-  background: var(--bg-card);
+  color: var(--text-secondary);
 }
 
 .error-message {
-  background: var(--bg-soft);
-  color: #b75d51;
+  background: var(--bg-accent);
+  color: var(--text-main);
 }
 
 .error-message button {
@@ -1027,7 +1026,7 @@ onUnmounted(() => {
 
 .success-message {
   background: var(--bg-soft);
-  color: #729477;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 600px) {

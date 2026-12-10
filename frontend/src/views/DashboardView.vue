@@ -30,21 +30,6 @@ const errorMessage = ref('');
 
 const dashboard = ref<DashboardData>({});
 const weeklyStatistics = ref<StatisticsData>({});
-<<<<<<< Updated upstream
-const today = new Date();
-const todayDateTime = [
-  today.getFullYear(),
-  String(today.getMonth() + 1).padStart(2, '0'),
-  String(today.getDate()).padStart(2, '0'),
-].join('-');
-const todayDateLabel = today.toLocaleDateString('id-ID', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-});
-=======
->>>>>>> Stashed changes
 
 const loadDashboard = async () => {
   try {

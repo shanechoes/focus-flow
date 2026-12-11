@@ -8,6 +8,7 @@ declare module "vue-router" {
 }
 
 import { createRouter, createWebHistory } from "vue-router";
+import { useAuthStore } from "../stores/auth";
 import LoginView from "../views/LoginView.vue";
 import RegisterView from "../views/RegisterView.vue";
 import DashboardView from "../views/DashboardView.vue";
@@ -90,6 +91,14 @@ router.beforeEach((to) => {
   }
 
   return true;
+});
+
+window.addEventListener("auth:unauthorized", () => {
+  useAuthStore().logout();
+
+  if (router.currentRoute.value.name !== "login") {
+    void router.replace({ name: "login" });
+  }
 });
 
 export default router;

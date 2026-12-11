@@ -526,7 +526,13 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-layout" :class="{ 'timer-page': isTimerPage }">
+  <div
+    class="app-layout"
+    :class="{
+      'timer-page': isTimerPage,
+      'admin-workspace': authStore.user?.role === 'Admin',
+    }"
+  >
     <div
       v-if="completionToast"
       class="completion-toast"
@@ -625,7 +631,10 @@ onUnmounted(() => {
       <RouterView />
     </main>
 
-    <aside v-if="!isTimerPage" class="pomodoro-panel">
+    <aside
+      v-if="!isTimerPage && authStore.user?.role !== 'Admin'"
+      class="pomodoro-panel"
+    >
       <div class="panel-heading">
         <span>FOCUS TIMER</span>
 
@@ -741,6 +750,10 @@ onUnmounted(() => {
 
 /* HALAMAN TIMER: TANPA PANEL TIMER KEDUA */
 .app-layout.timer-page {
+  grid-template-columns: 220px minmax(280px, 1fr) 250px;
+}
+
+.app-layout.admin-workspace {
   grid-template-columns: 220px minmax(280px, 1fr) 250px;
 }
 
@@ -1100,6 +1113,10 @@ a {
     grid-template-columns: 190px minmax(250px, 1fr) 230px;
   }
 
+  .app-layout.admin-workspace {
+    grid-template-columns: 190px minmax(250px, 1fr);
+  }
+
   .app-layout.timer-page .pomodoro-panel {
     display: none;
   }
@@ -1150,6 +1167,10 @@ a {
 
   /* Motivasi dan musik tetap terlihat di halaman Timer */
   .app-layout.timer-page {
+    grid-template-columns: 75px minmax(0, 1fr);
+  }
+
+  .app-layout.admin-workspace {
     grid-template-columns: 75px minmax(0, 1fr);
   }
 

@@ -8,6 +8,8 @@ import {
   MaxLength,
   IsDateString,
   Min,
+  IsArray,
+  ArrayUnique,
 } from 'class-validator';
 
 import { TaskPriority } from '../../entities/task.entity';
@@ -39,4 +41,11 @@ export class CreateTaskDto {
   @Min(1)
   @IsOptional()
   assigneeId?: number;
+
+  @IsArray()
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @IsOptional()
+  supervisorIds?: number[];
 }

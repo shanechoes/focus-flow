@@ -55,11 +55,30 @@ export class UsersController {
     return this.usersService.findMembers();
   }
 
+  @Get('supervisors')
+  @UseGuards(JwtAuthGuard)
+  async getSupervisors() {
+    return this.usersService.findSupervisors();
+  }
+
   @Get('admin/users')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   async listUsers() {
     return this.usersService.listUsers();
+  }
+
+  @Get('admin/users/:id/photo')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async getUserProfilePhoto(
+    @Param('id', ParseIntPipe) userId: number,
+  ) {
+    const result = await this.usersService.getProfilePhoto(userId);
+
+    return new StreamableFile(createReadStream(result.filePath), {
+      type: result.contentType,
+    });
   }
 
   @Patch('admin/users/:id/role')

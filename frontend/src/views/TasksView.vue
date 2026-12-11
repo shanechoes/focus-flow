@@ -1,18 +1,28 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { AxiosError } from 'axios';
 import api from '../services/api';
 
 interface Task {
   id: number;
   title: string;
   description?: string | null;
+  imagePath?: string | null;
   supervisorEmail?: string | null;
+  notificationSupervisors?: SupervisorAccount[];
   deadline?: string | null;
   startedAt?: string | null;
   completedAt?: string | null;
+  createdAt?: string | null;
   totalFocusSeconds?: number;
   priority: 'Low' | 'Medium' | 'High';
   status: 'Pending' | 'In Progress' | 'Completed';
+}
+
+interface SupervisorAccount {
+  id: number;
+  name: string;
+  email: string;
 }
 
 interface ActivePomodoroSession {
@@ -29,12 +39,19 @@ type TaskListEntry =
 interface TaskForm {
   title: string;
   description: string;
-  supervisorEmail: string;
+  supervisorIds: number[];
   deadline: string;
   priority: 'Low' | 'Medium' | 'High';
 }
 
 const tasks = ref<Task[]>([]);
+const supervisors = ref<SupervisorAccount[]>([]);
+const supervisorsLoading = ref(false);
+const supervisorsError = ref('');
+const taskImageUrls = ref<Record<number, string>>({});
+const taskImagePaths = ref<Record<number, string>>({});
+const taskImageErrors = ref<Record<number, string>>({});
+const selectedTask = ref<Task | null>(null);
 const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
@@ -62,11 +79,18 @@ const selectedCompletionDate = ref('recent');
 
 const showForm = ref(false);
 const editingTaskId = ref<number | null>(null);
+const selectedTaskImage = ref<File | null>(null);
+const selectedTaskImagePreview = ref<string | null>(null);
+const editingTaskImageUrl = computed(() =>
+  editingTaskId.value === null
+    ? null
+    : taskImageUrls.value[editingTaskId.value] ?? null,
+);
 
 const form = ref<TaskForm>({
   title: '',
   description: '',
-  supervisorEmail: '',
+  supervisorIds: [],
   deadline: '',
   priority: 'Medium',
 });
@@ -216,8 +240,117 @@ const activeTaskCount = computed(
   () => pendingCount.value + inProgressCount.value,
 );
 
+const releaseTaskImage = (taskId: number) => {
+  const imageUrl = taskImageUrls.value[taskId];
+  if (imageUrl) URL.revokeObjectURL(imageUrl);
+
+  const { [taskId]: _imageUrl, ...remainingUrls } = taskImageUrls.value;
+  const { [taskId]: _imagePath, ...remainingPaths } = taskImagePaths.value;
+  const { [taskId]: _imageError, ...remainingErrors } = taskImageErrors.value;
+  taskImageUrls.value = remainingUrls;
+  taskImagePaths.value = remainingPaths;
+  taskImageErrors.value = remainingErrors;
+};
+
+const loadTaskImage = async (task: Task, force = false) => {
+  if (!task.imagePath) {
+    releaseTaskImage(task.id);
+    return;
+  }
+
+  if (force || taskImagePaths.value[task.id] !== task.imagePath) {
+    releaseTaskImage(task.id);
+  } else if (taskImageUrls.value[task.id]) {
+    return;
+  }
+
+  taskImagePaths.value[task.id] = task.imagePath;
+  try {
+    const response = await api.get(`/tasks/${task.id}/image`, {
+      responseType: 'blob',
+    });
+    taskImageUrls.value[task.id] = URL.createObjectURL(response.data);
+    delete taskImageErrors.value[task.id];
+  } catch (error) {
+    console.error(`Gagal memuat gambar tugas #${task.id}:`, error);
+    taskImageErrors.value[task.id] = 'Gambar tugas gagal dimuat.';
+  }
+};
+
+const loadTaskImages = async (taskList: Task[]) => {
+  const imageTaskIds = new Set(
+    taskList.filter(task => task.imagePath).map(task => task.id),
+  );
+  Object.keys(taskImageUrls.value).forEach(taskId => {
+    if (!imageTaskIds.has(Number(taskId))) releaseTaskImage(Number(taskId));
+  });
+  await Promise.all(taskList.map(task => loadTaskImage(task)));
+};
+
+const releaseSelectedTaskImagePreview = () => {
+  if (selectedTaskImagePreview.value) {
+    URL.revokeObjectURL(selectedTaskImagePreview.value);
+    selectedTaskImagePreview.value = null;
+  }
+};
+
+const handleTaskImageChange = (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0] ?? null;
+  input.value = '';
+  formError.value = '';
+  selectedTaskImage.value = null;
+  releaseSelectedTaskImagePreview();
+
+  if (!file) return;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    formError.value = 'Pilih gambar berformat JPG, PNG, atau WEBP.';
+    return;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    formError.value = 'Ukuran gambar maksimal 5 MB.';
+    return;
+  }
+
+  selectedTaskImage.value = file;
+  selectedTaskImagePreview.value = URL.createObjectURL(file);
+};
+
+const formatTaskDate = (value?: string | null) => {
+  if (!value) return 'Tidak tersedia';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Tidak tersedia';
+
+  return date.toLocaleString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
 let focusTimeRefreshInterval: ReturnType<typeof setInterval> | null = null;
 let focusTimeTickInterval: ReturnType<typeof setInterval> | null = null;
+
+const loadSupervisors = async () => {
+  supervisorsLoading.value = true;
+  supervisorsError.value = '';
+  try {
+    const response = await api.get('/users/supervisors');
+    if (!Array.isArray(response.data)) {
+      throw new Error('Daftar akun Supervisor tidak valid.');
+    }
+    supervisors.value = response.data;
+  } catch (error) {
+    console.error('Gagal memuat daftar Supervisor:', error);
+    supervisorsError.value =
+      'Gagal memuat akun Supervisor. Muat ulang halaman sebelum membuat tugas.';
+  } finally {
+    supervisorsLoading.value = false;
+  }
+};
 
 // Mengambil daftar tugas
 const loadTasks = async () => {
@@ -230,6 +363,7 @@ const loadTasks = async () => {
     tasks.value = Array.isArray(response.data)
       ? response.data
       : response.data.data ?? [];
+    await loadTaskImages(tasks.value);
     focusTimeSyncedAt.value = Date.now();
   } catch (error: any) {
     console.error('Tasks error:', error);
@@ -287,11 +421,13 @@ const refreshFocusTimes = async () => {
 // Membuka formulir tambah tugas
 const openAddForm = () => {
   editingTaskId.value = null;
+  selectedTaskImage.value = null;
+  releaseSelectedTaskImagePreview();
 
   form.value = {
     title: '',
     description: '',
-    supervisorEmail: '',
+    supervisorIds: [],
     deadline: '',
     priority: 'Medium',
   };
@@ -317,11 +453,15 @@ const toDateTimeLocal = (dateTime: string) => {
 // Membuka formulir edit tugas
 const openEditForm = (task: Task) => {
   editingTaskId.value = task.id;
+  selectedTaskImage.value = null;
+  releaseSelectedTaskImagePreview();
 
   form.value = {
     title: task.title,
     description: task.description || '',
-    supervisorEmail: task.supervisorEmail || '',
+    supervisorIds: task.notificationSupervisors?.map(
+      supervisor => supervisor.id,
+    ) ?? [],
     deadline: task.deadline
       ? toDateTimeLocal(String(task.deadline))
       : '',
@@ -336,6 +476,8 @@ const openEditForm = (task: Task) => {
 const closeForm = () => {
   showForm.value = false;
   editingTaskId.value = null;
+  selectedTaskImage.value = null;
+  releaseSelectedTaskImagePreview();
   formError.value = '';
 };
 
@@ -345,7 +487,13 @@ const saveTask = async () => {
     formError.value = 'Task title is required.';
     return;
   }
+  if (supervisorsError.value) {
+    formError.value = supervisorsError.value;
+    return;
+  }
 
+  let savedTaskId = editingTaskId.value;
+  let taskDataSaved = false;
   try {
     saving.value = true;
     formError.value = '';
@@ -353,7 +501,7 @@ const saveTask = async () => {
     const payload = {
       title: form.value.title.trim(),
       description: form.value.description.trim() || null,
-      supervisorEmail: form.value.supervisorEmail.trim() || null,
+      supervisorIds: form.value.supervisorIds,
       deadline: form.value.deadline
         ? new Date(form.value.deadline).toISOString()
         : null,
@@ -366,19 +514,45 @@ const saveTask = async () => {
         payload
       );
     } else {
-      await api.post('/tasks', payload);
+      const response = await api.post('/tasks', payload);
+      savedTaskId = response.data.id;
+    }
+
+    taskDataSaved = true;
+    if (selectedTaskImage.value && savedTaskId !== null) {
+      const formData = new FormData();
+      formData.append('file', selectedTaskImage.value);
+      await api.post(`/tasks/${savedTaskId}/image`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
     }
 
     closeForm();
     await loadTasks();
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Save task error:', error);
-
-    formError.value =
-      error.response?.data?.message ||
-      'Failed to save task.';
+    const responseMessage =
+      error instanceof AxiosError ? error.response?.data?.message : null;
+    const message = Array.isArray(responseMessage)
+      ? responseMessage.join(', ')
+      : responseMessage;
+    formError.value = taskDataSaved
+      ? `Data tugas tersimpan, tetapi gambar gagal diunggah: ${message || 'Coba lagi.'}`
+      : message || 'Failed to save task.';
+    if (taskDataSaved) await loadTasks();
   } finally {
     saving.value = false;
+  }
+};
+
+const openTaskDetails = async (task: Task) => {
+  selectedTask.value = task;
+  await loadTaskImage(task);
+};
+
+const retrySelectedTaskImage = () => {
+  if (selectedTask.value) {
+    void loadTaskImage(selectedTask.value, true);
   }
 };
 
@@ -392,6 +566,7 @@ const completeTask = async (id: number) => {
       error.response?.data?.message ||
       'Failed to complete task.'
     );
+    await loadTasks();
   }
 };
 
@@ -516,6 +691,7 @@ const getTaskFocusSeconds = (task: Task) => {
 
 onMounted(() => {
   void loadTasks();
+  void loadSupervisors();
   void refreshActiveFocusSession();
   focusTimeTickInterval = setInterval(() => {
     focusTimeTick.value = Date.now();
@@ -526,6 +702,10 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  Object.keys(taskImageUrls.value).forEach(taskId =>
+    releaseTaskImage(Number(taskId)),
+  );
+  releaseSelectedTaskImagePreview();
   if (focusTimeRefreshInterval) {
     clearInterval(focusTimeRefreshInterval);
     focusTimeRefreshInterval = null;
@@ -680,7 +860,15 @@ onUnmounted(() => {
           <span>{{ entry.count }} tugas</span>
         </div>
 
-        <article v-else class="task-card">
+        <article
+          v-else
+          class="task-card"
+          tabindex="0"
+          :aria-label="`Lihat detail tugas ${entry.task.title}`"
+          @click="openTaskDetails(entry.task)"
+          @keydown.enter.self.prevent="openTaskDetails(entry.task)"
+          @keydown.space.self.prevent="openTaskDetails(entry.task)"
+        >
           <div class="task-main">
             <div class="task-title-row">
               <h3 :class="{ completed: entry.task.status === 'Completed' }">
@@ -706,13 +894,6 @@ onUnmounted(() => {
                 }}
               </span>
             </div>
-
-            <p
-              v-if="entry.task.description"
-              class="task-description"
-            >
-              {{ entry.task.description }}
-            </p>
 
             <p
               v-if="entry.task.supervisorEmail"
@@ -741,7 +922,7 @@ onUnmounted(() => {
             <button
               v-if="entry.task.status !== 'Completed'"
               class="edit-button"
-              @click="openEditForm(entry.task)"
+              @click.stop="openEditForm(entry.task)"
             >
               Edit
             </button>
@@ -749,7 +930,7 @@ onUnmounted(() => {
             <button
               v-if="entry.task.status === 'Pending'"
               class="progress-button"
-              @click="startTask(entry.task.id)"
+              @click.stop="startTask(entry.task.id)"
             >
               ▶ Start
             </button>
@@ -757,7 +938,7 @@ onUnmounted(() => {
             <button
               v-if="entry.task.status !== 'Completed'"
               class="complete-button"
-              @click="completeTask(entry.task.id)"
+              @click.stop="completeTask(entry.task.id)"
             >
               ✓ Complete
             </button>
@@ -765,7 +946,7 @@ onUnmounted(() => {
             <button
               v-if="entry.task.status === 'In Progress'"
               class="restore-button"
-              @click="restoreTask(entry.task.id)"
+              @click.stop="restoreTask(entry.task.id)"
             >
               ↶ Back to Tasks
             </button>
@@ -773,7 +954,7 @@ onUnmounted(() => {
             <button
               v-else-if="entry.task.status === 'Completed'"
               class="restore-button"
-              @click="restoreTask(entry.task.id)"
+              @click.stop="restoreTask(entry.task.id)"
             >
               ↶ Restore
             </button>
@@ -781,7 +962,7 @@ onUnmounted(() => {
             <button
               class="delete-button"
               title="Delete task"
-              @click="deleteTask(entry.task.id)"
+              @click.stop="deleteTask(entry.task.id)"
             >
               ×
             </button>
@@ -846,19 +1027,55 @@ onUnmounted(() => {
           </div>
 
           <div class="form-group">
-            <label for="task-supervisor-email">
-              Email atasan / pemberi tugas
-              <span>(Opsional)</span>
+            <label for="task-image">
+              Gambar tugas <span>(Opsional, maks. 5 MB)</span>
+            </label>
+            <input
+              id="task-image"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              @change="handleTaskImageChange"
+            />
+            <img
+              v-if="selectedTaskImagePreview || editingTaskImageUrl"
+              class="form-image-preview"
+              :src="selectedTaskImagePreview || editingTaskImageUrl || ''"
+              alt="Pratinjau gambar tugas"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>
+              Supervisor penerima notifikasi
+              <span>(Opsional, pilih satu atau lebih)</span>
             </label>
 
-            <input
-              id="task-supervisor-email"
-              v-model="form.supervisorEmail"
-              type="email"
-              autocomplete="email"
-              placeholder="nama@perusahaan.com"
-              maxlength="150"
-            />
+            <p v-if="supervisorsLoading" class="supervisor-state">
+              Memuat akun Supervisor...
+            </p>
+            <p v-else-if="supervisorsError" class="supervisor-state error">
+              {{ supervisorsError }}
+            </p>
+            <p v-else-if="supervisors.length === 0" class="supervisor-state">
+              Belum ada akun Supervisor terdaftar.
+            </p>
+            <div v-else class="supervisor-options">
+              <label
+                v-for="supervisor in supervisors"
+                :key="supervisor.id"
+                class="supervisor-option"
+              >
+                <input
+                  v-model="form.supervisorIds"
+                  type="checkbox"
+                  :value="supervisor.id"
+                />
+                <span>
+                  <strong>{{ supervisor.name }}</strong>
+                  <small>{{ supervisor.email }}</small>
+                </span>
+              </label>
+            </div>
           </div>
 
           <div class="form-group">
@@ -918,6 +1135,97 @@ onUnmounted(() => {
 
         </form>
       </div>
+    </div>
+
+    <div
+      v-if="selectedTask"
+      class="modal-overlay"
+      @click.self="selectedTask = null"
+    >
+      <section
+        class="task-modal task-detail-modal"
+        role="dialog"
+        aria-modal="true"
+        :aria-labelledby="`task-detail-title-${selectedTask.id}`"
+      >
+        <div class="modal-header">
+          <div>
+            <p class="eyebrow">DETAIL TUGAS</p>
+            <h2 :id="`task-detail-title-${selectedTask.id}`">
+              {{ selectedTask.title }}
+            </h2>
+          </div>
+          <button
+            class="close-button"
+            type="button"
+            aria-label="Tutup detail tugas"
+            @click="selectedTask = null"
+          >
+            ×
+          </button>
+        </div>
+
+        <img
+          v-if="taskImageUrls[selectedTask.id]"
+          class="detail-image"
+          :src="taskImageUrls[selectedTask.id]"
+          :alt="`Gambar tugas ${selectedTask.title}`"
+        />
+        <p v-else-if="taskImageErrors[selectedTask.id]" class="detail-image-message">
+          {{ taskImageErrors[selectedTask.id] }}
+          <button type="button" @click="retrySelectedTaskImage">
+            Coba muat ulang
+          </button>
+        </p>
+        <div v-else class="detail-image-placeholder">
+          Belum ada gambar untuk tugas ini.
+        </div>
+
+        <p class="detail-description">
+          {{ selectedTask.description || 'Belum ada deskripsi tugas.' }}
+        </p>
+
+        <dl class="detail-fields">
+          <div>
+            <dt>Status</dt>
+            <dd>{{ selectedTask.status }}</dd>
+          </div>
+          <div>
+            <dt>Prioritas</dt>
+            <dd>{{ selectedTask.priority }}</dd>
+          </div>
+          <div>
+            <dt>Deadline</dt>
+            <dd>{{ formatTaskDate(selectedTask.deadline) }}</dd>
+          </div>
+          <div>
+            <dt>Mulai</dt>
+            <dd>{{ formatTaskDate(selectedTask.startedAt) }}</dd>
+          </div>
+          <div>
+            <dt>Selesai</dt>
+            <dd>{{ formatTaskDate(selectedTask.completedAt) }}</dd>
+          </div>
+          <div>
+            <dt>Total waktu fokus</dt>
+            <dd>{{ formatFocusTime(getTaskFocusSeconds(selectedTask)) }}</dd>
+          </div>
+          <div v-if="selectedTask.supervisorEmail">
+            <dt>Email atasan</dt>
+            <dd>{{ selectedTask.supervisorEmail }}</dd>
+          </div>
+          <div v-if="selectedTask.notificationSupervisors?.length">
+            <dt>Supervisor penerima notifikasi</dt>
+            <dd>
+              {{ selectedTask.notificationSupervisors.map(supervisor => supervisor.name).join(', ') }}
+            </dd>
+          </div>
+          <div>
+            <dt>Dibuat</dt>
+            <dd>{{ formatTaskDate(selectedTask.createdAt) }}</dd>
+          </div>
+        </dl>
+      </section>
     </div>
 
   </div>
@@ -1098,6 +1406,15 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   gap: 15px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.task-card:hover,
+.task-card:focus-visible {
+  border-color: #d7b4ad;
+  box-shadow: 0 4px 14px rgba(87, 82, 76, 0.08);
+  outline: none;
 }
 
 .task-main {
@@ -1342,6 +1659,75 @@ onUnmounted(() => {
   box-shadow: 0 15px 50px rgba(0, 0, 0, 0.1);
 }
 
+.task-detail-modal {
+  max-width: 620px;
+}
+
+.detail-image,
+.form-image-preview {
+  display: block;
+  width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #f7f3ef;
+}
+
+.detail-image-placeholder,
+.detail-image-message {
+  padding: 28px 14px;
+  border-radius: 10px;
+  background: #f7f3ef;
+  color: #77736d;
+  text-align: center;
+  font-size: 11px;
+}
+
+.detail-image-message button {
+  display: block;
+  margin: 10px auto 0;
+  border: 0;
+  border-radius: 7px;
+  padding: 8px 11px;
+  background: #f1edf8;
+  color: #6e5a92;
+  cursor: pointer;
+}
+
+.detail-description {
+  margin: 17px 0;
+  color: #57524c;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.detail-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.detail-fields div {
+  min-width: 0;
+  padding: 11px;
+  border-radius: 8px;
+  background: #fdfcfb;
+}
+
+.detail-fields dt {
+  margin-bottom: 5px;
+  color: #817a72;
+  font-size: 10px;
+}
+
+.detail-fields dd {
+  color: #57524c;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
 .modal-header {
   display: flex;
   justify-content: space-between;
@@ -1405,6 +1791,49 @@ onUnmounted(() => {
   resize: vertical;
 }
 
+.supervisor-options {
+  display: grid;
+  gap: 7px;
+}
+
+.supervisor-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid #eee8e2;
+  border-radius: 8px;
+  background: #fdfcfb;
+  cursor: pointer;
+}
+
+.supervisor-option input {
+  width: auto;
+  margin: 0;
+  accent-color: #ad665b;
+}
+
+.supervisor-option span {
+  display: grid;
+  gap: 3px;
+}
+
+.supervisor-option strong {
+  color: #57524c;
+  font-size: 11px;
+}
+
+.supervisor-option small,
+.supervisor-state {
+  color: #817a72;
+  font-size: 10px;
+  overflow-wrap: anywhere;
+}
+
+.supervisor-state.error {
+  color: #b75d51;
+}
+
 .form-error {
   background: #fff0ed;
   color: #b75d51;
@@ -1458,6 +1887,10 @@ onUnmounted(() => {
 
   .task-summary {
     gap: 8px;
+  }
+
+  .detail-fields {
+    grid-template-columns: 1fr;
   }
 
   .task-summary div {

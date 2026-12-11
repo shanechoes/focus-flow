@@ -30,6 +30,7 @@ interface PomodoroSession {
   startedAt: string;
   totalPausedSeconds: number;
   status: SessionStatus;
+  remainingSeconds?: number;
 }
 
 const route = useRoute();
@@ -203,6 +204,14 @@ const calculateMiniRemaining = (session: PomodoroSession) => {
   const planned = session.plannedDurationSeconds;
 
   if (session.status === "Paused") {
+    if (
+      typeof session.remainingSeconds === "number" &&
+      Number.isFinite(session.remainingSeconds)
+    ) {
+      miniRemainingSeconds.value = Math.max(0, session.remainingSeconds);
+      return;
+    }
+
     miniRemainingSeconds.value = Math.max(
       0,
       planned - (session.actualDurationSeconds ?? 0),
@@ -227,8 +236,11 @@ const stopMiniPolling = () => {
 
 const getSessionFromResponse = (data: any): PomodoroSession | null => {
   const session = data?.session ?? data;
+  if (!session || typeof session !== "object" || !session.id) return null;
 
-  return session && typeof session === "object" && session.id ? session : null;
+  return typeof data?.remainingSeconds === "number"
+    ? { ...session, remainingSeconds: data.remainingSeconds }
+    : session;
 };
 
 // Memulai sesi berikutnya setelah sesi sebelumnya selesai

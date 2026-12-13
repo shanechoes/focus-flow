@@ -1,8 +1,11 @@
 import { defineStore } from 'pinia';
 
-interface User {
+export type UserRole = 'Admin' | 'Supervisor' | 'Member';
+
+export interface User {
   userId: number;
   email: string;
+  role: UserRole;
 }
 
 export const useAuthStore = defineStore('auth', {

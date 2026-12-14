@@ -4,6 +4,10 @@ import { useRouter } from "vue-router";
 import { AxiosError } from "axios";
 
 import api from "../services/api";
+import {
+  clearGuestTasks,
+  readGuestTasks,
+} from "../utils/guestTasks";
 
 const router = useRouter();
 
@@ -22,26 +26,63 @@ async function handleRegister() {
   successMessage.value = "";
 
   if (password.value.length < 8) {
-    errorMessage.value = "Password must be at least 8 characters.";
+    errorMessage.value = "Password minimal harus 8 karakter.";
     return;
   }
 
   if (password.value !== confirmPassword.value) {
-    errorMessage.value = "Passwords do not match.";
+    errorMessage.value = "Konfirmasi password tidak cocok.";
     return;
   }
 
   loading.value = true;
 
   try {
+    let guestTasks: ReturnType<typeof readGuestTasks> = [];
+    let guestTasksWarning = "";
+
+    try {
+      guestTasks = readGuestTasks();
+    } catch (error) {
+      console.error("Tugas tamu tidak dapat disiapkan untuk dipindahkan:", error);
+      guestTasksWarning =
+        " Akun tetap dibuat, tetapi tugas tamu tidak dapat dipindahkan.";
+    }
+
     await api.post("/users/register", {
       name: name.value.trim(),
       email: email.value.trim(),
       password: password.value,
+      ...(guestTasks.length > 0
+        ? {
+            guestTasks: guestTasks.map(
+              ({ title, description, deadline, priority, status }) => ({
+                title,
+                description,
+                deadline,
+                priority,
+                status,
+              }),
+            ),
+          }
+        : {}),
     });
 
-    successMessage.value =
-      "Account created successfully! You can now sign in.";
+    if (guestTasks.length > 0) {
+      try {
+        clearGuestTasks();
+      } catch (error) {
+        console.error("Tugas tamu berhasil dipindahkan tetapi gagal dihapus:", error);
+        guestTasksWarning =
+          " Tugas sudah dipindahkan, tetapi data lokal gagal dihapus.";
+      }
+    }
+
+    successMessage.value = guestTasksWarning
+      ? `Akun berhasil dibuat! Silakan login.${guestTasksWarning}`
+      : guestTasks.length > 0
+        ? `Akun berhasil dibuat! ${guestTasks.length} tugas tamu dipindahkan ke akun. Silakan login.`
+        : "Akun berhasil dibuat! Silakan login menggunakan akun kamu.";
 
     setTimeout(() => {
       router.push({ name: "login" });
@@ -49,19 +90,19 @@ async function handleRegister() {
   } catch (error) {
     if (error instanceof AxiosError) {
       if (error.response?.status === 409) {
-        errorMessage.value = "This email address is already registered.";
+        errorMessage.value = "Email tersebut sudah terdaftar.";
       } else if (!error.response) {
         errorMessage.value =
-          "Unable to connect to the server. Please make sure the backend is running.";
+          "Tidak dapat terhubung ke server. Pastikan backend berjalan.";
       } else {
         const message = error.response.data?.message;
 
         errorMessage.value = Array.isArray(message)
           ? message.join(", ")
-          : message || "Registration failed. Please try again.";
+          : message || "Registrasi gagal. Silakan coba lagi.";
       }
     } else {
-      errorMessage.value = "An error occurred while registering.";
+      errorMessage.value = "Terjadi kesalahan saat registrasi.";
     }
   } finally {
     loading.value = false;

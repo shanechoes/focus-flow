@@ -10,6 +10,7 @@ interface UserProfile {
   name: string;
   email: string;
   profilePhoto: string | null;
+  role: "Admin" | "Supervisor" | "Member";
   createdAt?: string;
 }
 
@@ -17,17 +18,23 @@ const router = useRouter();
 const authStore = useAuthStore();
 const profile = ref<UserProfile | null>(null);
 const profilePhotoUrl = ref<string | null>(null);
+const activeProfileTab = ref<"profile" | "password">("profile");
 const loading = ref(true);
 const uploadingPhoto = ref(false);
 const changingPassword = ref(false);
+const savingProfile = ref(false);
+const editingProfile = ref(false);
 const errorMessage = ref("");
 const photoErrorMessage = ref("");
 const successMessage = ref("");
+const profileErrorMessage = ref("");
+const profileSuccessMessage = ref("");
 const passwordErrorMessage = ref("");
 const passwordSuccessMessage = ref("");
 const currentPassword = ref("");
 const newPassword = ref("");
 const confirmNewPassword = ref("");
+const profileForm = ref({ name: "", email: "" });
 
 const releaseProfilePhotoUrl = () => {
   if (profilePhotoUrl.value) {
@@ -89,6 +96,73 @@ const getApiErrorMessage = (error: unknown, fallback: string) => {
   return fallback;
 };
 
+const startProfileEdit = () => {
+  if (!profile.value) return;
+
+  profileForm.value = {
+    name: profile.value.name,
+    email: profile.value.email,
+  };
+  profileErrorMessage.value = "";
+  profileSuccessMessage.value = "";
+  editingProfile.value = true;
+};
+
+const cancelProfileEdit = () => {
+  editingProfile.value = false;
+  profileErrorMessage.value = "";
+};
+
+const saveProfile = async () => {
+  const name = profileForm.value.name.trim();
+  const email = profileForm.value.email.trim();
+
+  profileErrorMessage.value = "";
+  profileSuccessMessage.value = "";
+
+  if (!name || !email) {
+    profileErrorMessage.value = "Nama dan email wajib diisi.";
+    return;
+  }
+
+  savingProfile.value = true;
+
+  try {
+    const response = await api.patch("/users/profile", { name, email });
+    const updatedProfile: UserProfile | undefined = response.data.user;
+
+    if (!updatedProfile) {
+      throw new Error("Data profil yang diperbarui tidak ditemukan.");
+    }
+
+    const currentProfile = profile.value;
+    if (!currentProfile) {
+      throw new Error("Data profil tidak tersedia.");
+    }
+
+    profile.value = { ...currentProfile, ...updatedProfile };
+
+    if (authStore.user) {
+      authStore.setUser({
+        ...authStore.user,
+        email: updatedProfile.email,
+      });
+    }
+
+    editingProfile.value = false;
+    profileSuccessMessage.value =
+      response.data.message || "Profil berhasil diperbarui.";
+  } catch (error) {
+    console.error("Gagal memperbarui profil:", error);
+    profileErrorMessage.value = getApiErrorMessage(
+      error,
+      "Gagal memperbarui profil.",
+    );
+  } finally {
+    savingProfile.value = false;
+  }
+};
+
 const handlePhotoChange = async (event: Event) => {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -100,12 +174,12 @@ const handlePhotoChange = async (event: Event) => {
   photoErrorMessage.value = "";
 
   if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-    photoErrorMessage.value = "Choose a JPG, PNG, or WEBP photo.";
+    photoErrorMessage.value = "Pilih foto berformat JPG, PNG, atau WEBP.";
     return;
   }
 
   if (file.size > 5 * 1024 * 1024) {
-    photoErrorMessage.value = "The maximum photo size is 5 MB.";
+    photoErrorMessage.value = "Ukuran foto maksimal 5 MB.";
     return;
   }
 
@@ -123,13 +197,13 @@ const handlePhotoChange = async (event: Event) => {
     }
 
     window.dispatchEvent(new Event("profile-photo-updated"));
-    successMessage.value = "Profile photo updated successfully.";
+    successMessage.value = "Foto profil berhasil diperbarui.";
     await loadProfilePhoto();
   } catch (error) {
-    console.error("Failed to upload profile photo:", error);
+    console.error("Gagal mengunggah foto profil:", error);
     photoErrorMessage.value = getApiErrorMessage(
       error,
-      "Failed to update profile photo.",
+      "Gagal memperbarui foto profil.",
     );
   } finally {
     uploadingPhoto.value = false;
@@ -146,13 +220,12 @@ const handlePasswordChange = async () => {
   passwordSuccessMessage.value = "";
 
   if (newPassword.value.length < 8) {
-    passwordErrorMessage.value =
-      "The new password must be at least 8 characters.";
+    passwordErrorMessage.value = "Password baru minimal 8 karakter.";
     return;
   }
 
   if (newPassword.value !== confirmNewPassword.value) {
-    passwordErrorMessage.value = "The new passwords do not match.";
+    passwordErrorMessage.value = "Konfirmasi password baru tidak cocok.";
     return;
   }
 
@@ -165,19 +238,32 @@ const handlePasswordChange = async () => {
     });
 
     passwordSuccessMessage.value =
-      response.data.message || "Password updated successfully.";
+      response.data.message || "Password berhasil diperbarui.";
     currentPassword.value = "";
     newPassword.value = "";
     confirmNewPassword.value = "";
   } catch (error) {
-    console.error("Failed to change password:", error);
+    console.error("Gagal mengganti password:", error);
     passwordErrorMessage.value = getApiErrorMessage(
       error,
-      "Failed to change password.",
+      "Gagal mengganti password.",
     );
   } finally {
     changingPassword.value = false;
   }
+};
+
+const formatMemberSince = (createdAt?: string) => {
+  if (!createdAt) return "Tanggal tidak tersedia";
+
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return "Tanggal tidak tersedia";
+
+  return date.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 };
 
 onMounted(loadProfile);
@@ -187,77 +273,161 @@ onUnmounted(releaseProfilePhotoUrl);
 <template>
   <div class="profile-page">
     <div class="profile-header">
-      <p class="eyebrow">ACCOUNT</p>
       <h1>My Profile</h1>
-      <p>Manage your account information and profile.</p>
+      <p>Kelola informasi akun dan profil kamu.</p>
     </div>
 
-    <div class="profile-card">
-      <div v-if="loading" class="message">Loading your profile...</div>
+    <div v-if="loading" class="profile-card message">Memuat profil...</div>
 
-      <div v-else-if="errorMessage" class="message">
-        {{ errorMessage }}
-      </div>
+    <div v-else-if="errorMessage" class="profile-card message">
+      {{ errorMessage }}
+    </div>
 
-      <div v-else-if="profile" class="profile-content">
-        <div class="profile-avatar">
-          <img
-            v-if="profilePhotoUrl"
-            :src="profilePhotoUrl"
-            alt="Profile photo"
-          />
-          <span v-else>{{ profile.name.charAt(0).toUpperCase() }}</span>
-        </div>
-
-        <h2>{{ profile.name }}</h2>
-        <p class="profile-email">{{ profile.email }}</p>
-
-        <div class="profile-actions">
-          <label
-            class="action-button change-photo"
-            :class="{ disabled: uploadingPhoto }"
+    <template v-else-if="profile">
+      <div class="profile-card">
+        <nav class="profile-tabs" aria-label="Navigasi profil">
+          <button
+            type="button"
+            class="profile-tab"
+            :class="{ active: activeProfileTab === 'profile' }"
+            :aria-selected="activeProfileTab === 'profile'"
+            role="tab"
+            @click="activeProfileTab = 'profile'"
           >
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              :disabled="uploadingPhoto"
-              @change="handlePhotoChange"
-            />
-            {{ uploadingPhoto ? "Uploading..." : "Change Profile Photo" }}
-          </label>
-          <button class="action-button logout-button" @click="logout">
-            Logout
+            Profile
           </button>
-        </div>
+          <button
+            type="button"
+            class="profile-tab"
+            :class="{ active: activeProfileTab === 'password' }"
+            :aria-selected="activeProfileTab === 'password'"
+            role="tab"
+            @click="activeProfileTab = 'password'"
+          >
+            Ganti Password
+          </button>
+        </nav>
 
-        <p v-if="photoErrorMessage" class="feedback error-message">
-          {{ photoErrorMessage }}
-        </p>
-        <p v-if="successMessage" class="feedback success-message">
-          {{ successMessage }}
-        </p>
-
-        <div class="profile-details">
-          <div class="detail-item">
-            <span>Full Name</span>
-            <strong>{{ profile.name }}</strong>
+        <div v-if="activeProfileTab === 'profile'" class="profile-content">
+          <div class="profile-avatar">
+            <img
+              v-if="profilePhotoUrl"
+              :src="profilePhotoUrl"
+              alt="Foto profil"
+            />
+            <span v-else>{{ profile.name.charAt(0).toUpperCase() }}</span>
           </div>
 
-          <div class="detail-item">
-            <span>Email</span>
-            <strong>{{ profile.email }}</strong>
+          <template v-if="!editingProfile">
+            <h2>{{ profile.name }}</h2>
+            <p class="profile-email">{{ profile.email }}</p>
+          </template>
+
+          <div v-if="!editingProfile" class="profile-details">
+            <div class="detail-item">
+              <span>Peran</span>
+              <strong>{{ profile.role }}</strong>
+            </div>
+            <div class="detail-item">
+              <span>Bergabung sejak</span>
+              <strong>{{ formatMemberSince(profile.createdAt) }}</strong>
+            </div>
           </div>
+
+          <form
+            v-else
+            class="profile-edit-form"
+            @submit.prevent="saveProfile"
+          >
+            <label for="profile-name">Nama</label>
+            <input
+              id="profile-name"
+              v-model="profileForm.name"
+              type="text"
+              maxlength="100"
+              required
+            />
+
+            <label for="profile-email">Email</label>
+            <input
+              id="profile-email"
+              v-model="profileForm.email"
+              type="email"
+              maxlength="150"
+              required
+            />
+
+            <p v-if="profileErrorMessage" class="feedback error-message">
+              {{ profileErrorMessage }}
+            </p>
+
+            <div class="profile-edit-actions">
+              <button
+                class="action-button change-photo"
+                type="submit"
+                :disabled="savingProfile"
+              >
+                {{ savingProfile ? "Menyimpan..." : "Simpan Profil" }}
+              </button>
+              <button
+                class="action-button logout-button"
+                type="button"
+                :disabled="savingProfile"
+                @click="cancelProfileEdit"
+              >
+                Batal
+              </button>
+            </div>
+          </form>
+
+          <div class="profile-actions">
+            <button
+              v-if="!editingProfile"
+              class="action-button logout-button"
+              type="button"
+              @click="startProfileEdit"
+            >
+              Edit Profil
+            </button>
+            <label
+              class="action-button change-photo"
+              :class="{ disabled: uploadingPhoto }"
+            >
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                :disabled="uploadingPhoto"
+                @change="handlePhotoChange"
+              />
+              {{ uploadingPhoto ? "Mengunggah..." : "Ubah Foto Profil" }}
+            </label>
+            <button class="action-button logout-button" @click="logout">
+              Logout
+            </button>
+          </div>
+
+          <p v-if="profileSuccessMessage" class="feedback success-message">
+            {{ profileSuccessMessage }}
+          </p>
+          <p v-if="photoErrorMessage" class="feedback error-message">
+            {{ photoErrorMessage }}
+          </p>
+          <p v-if="successMessage" class="feedback success-message">
+            {{ successMessage }}
+          </p>
         </div>
 
         <form
-          v-if="profile && !loading && !errorMessage"
+          v-else
           class="password-section"
           @submit.prevent="handlePasswordChange"
         >
-          <h2>Change Password</h2>
-          <p>Enter your current password to set a new password.</p>
+          <h2>Ganti Password</h2>
+          <p class="password-description">
+            Gunakan password saat ini untuk mengatur password baru.
+          </p>
 
-          <label for="current-password">Current Password</label>
+          <label for="current-password">Password Saat Ini</label>
           <input
             id="current-password"
             v-model="currentPassword"
@@ -266,7 +436,7 @@ onUnmounted(releaseProfilePhotoUrl);
             required
           />
 
-          <label for="new-password">New Password</label>
+          <label for="new-password">Password Baru</label>
           <input
             id="new-password"
             v-model="newPassword"
@@ -277,7 +447,7 @@ onUnmounted(releaseProfilePhotoUrl);
             required
           />
 
-          <label for="confirm-new-password">Confirm New Password</label>
+          <label for="confirm-new-password">Konfirmasi Password Baru</label>
           <input
             id="confirm-new-password"
             v-model="confirmNewPassword"
@@ -300,50 +470,66 @@ onUnmounted(releaseProfilePhotoUrl);
             type="submit"
             :disabled="changingPassword"
           >
-            {{ changingPassword ? "Saving..." : "Save New Password" }}
+            {{ changingPassword ? "Menyimpan..." : "Simpan Password Baru" }}
           </button>
         </form>
       </div>
-    </div>
+    </template>
   </div>
 </template>
 
 <style scoped>
 .profile-page {
-  width: 100%;
+  padding: 35px;
   color: var(--text-main);
 }
 
 .profile-header {
-  margin-bottom: 28px;
-}
-
-.eyebrow {
-  color: var(--accent-color);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-  margin-bottom: 10px;
+  margin-bottom: 25px;
 }
 
 .profile-header h1 {
-  font-size: 27px;
-  font-weight: 700;
-  color: var(--text-main);
+  font-size: 28px;
+  margin-bottom: 8px;
 }
 
-.profile-header > p:not(.eyebrow) {
-  color: var(--text-muted);
-  font-size: 11px;
-  margin-top: 8px;
+.profile-header p {
+  color: var(--text-secondary);
 }
 
 .profile-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 14px;
-  padding: 22px;
-  width: 100%;
+  border-radius: 18px;
+  padding: 35px;
+  max-width: 650px;
+}
+
+.profile-tabs {
+  display: flex;
+  gap: 20px;
+  margin: -35px -35px 30px;
+  padding: 0 35px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-soft);
+  border-radius: 17px 17px 0 0;
+}
+
+.profile-tab {
+  padding: 14px 3px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.profile-tab.active {
+  border-bottom-color: var(--accent-color);
+  color: var(--accent-color);
+  font-weight: 600;
 }
 
 .profile-content {
@@ -373,34 +559,94 @@ onUnmounted(releaseProfilePhotoUrl);
 
 .profile-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
   margin-top: 20px;
 }
 
+.profile-details {
+  display: flex;
+  justify-content: center;
+  gap: 30px;
+  margin-top: 22px;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.detail-item span {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.detail-item strong {
+  font-size: 13px;
+}
+
+.profile-edit-form {
+  max-width: 430px;
+  margin: 22px auto 0;
+  text-align: left;
+}
+
+.profile-edit-form label {
+  display: block;
+  margin: 14px 0 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-edit-form input {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  outline: none;
+  background: var(--input-bg);
+  color: var(--text-main);
+}
+
+.profile-edit-form input:focus {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px rgba(173, 102, 91, 0.14);
+}
+
+.profile-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
 .action-button {
-  min-height: 39px;
-  padding: 0 15px;
+  min-height: 40px;
+  padding: 0 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border-color);
   border-radius: 9px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.2s ease;
 }
 
 .change-photo {
-  background: var(--accent-color);
-  border-color: var(--accent-color);
-  color: var(--bg-card);
+  background: #ad665b;
+  border-color: #ad665b;
+  color: #fff;
 }
 
 .change-photo:hover:not(.disabled) {
-  background: var(--accent-color);
-  border-color: var(--accent-color);
+  background: #9d584e;
+  border-color: #9d584e;
 }
 
 .change-photo.disabled {
@@ -415,7 +661,7 @@ onUnmounted(releaseProfilePhotoUrl);
 .logout-button {
   background: var(--bg-card);
   color: var(--text-main);
-  border-color: var(--border-color);
+  border-color: #c9c1b8;
 }
 
 .logout-button:hover {
@@ -424,19 +670,15 @@ onUnmounted(releaseProfilePhotoUrl);
 
 .feedback {
   margin-top: 12px;
-  padding: 11px 12px;
-  border-radius: 9px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .error-message {
-  color: var(--accent-color);
-  background: var(--bg-accent);
+  color: #b94d4d;
 }
 
 .success-message {
-  color: var(--text-secondary);
-  background: var(--bg-soft);
+  color: #478363;
 }
 
 .profile-content h2 {
@@ -447,47 +689,37 @@ onUnmounted(releaseProfilePhotoUrl);
   color: var(--text-main);
 }
 
-.profile-details {
-  margin-top: 30px;
-  text-align: left;
-}
-
 .password-section {
-  margin-top: 30px;
-  padding-top: 24px;
-  border-top: 1px solid var(--border-color);
   text-align: left;
 }
 
 .password-section h2 {
   margin-bottom: 6px;
-  font-size: 16px;
+  font-size: 18px;
 }
 
-.password-section > p:first-of-type {
+.password-description {
   margin-bottom: 20px;
-  color: var(--text-muted);
-  font-size: 11px;
+  color: var(--text-secondary);
+  font-size: 13px;
 }
 
 .password-section label {
   display: block;
   margin: 14px 0 7px;
   color: var(--text-main);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .password-section input {
   width: 100%;
-  height: 44px;
-  padding: 0 13px;
+  height: 42px;
+  padding: 0 12px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
   outline: none;
-  background: var(--bg-soft);
-  color: var(--text-main);
-  font-size: 11px;
+  background: var(--input-bg);
 }
 
 .password-section input:focus {
@@ -504,36 +736,12 @@ onUnmounted(releaseProfilePhotoUrl);
   cursor: not-allowed;
 }
 
-.detail-item {
-  padding: 17px 0;
-  border-top: 1px solid var(--border-color);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.detail-item span {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.detail-item strong {
-  font-size: 13px;
+.profile-edit-actions button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
 }
 
 .message {
   color: var(--text-main);
-  text-align: center;
-  font-size: 11px;
-}
-
-@media (max-width: 600px) {
-  .profile-card {
-    padding: 16px;
-  }
-
-  .profile-actions {
-    flex-wrap: wrap;
-  }
 }
 </style>

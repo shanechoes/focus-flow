@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import api from "../services/api";
+import { useMusicStore } from "../stores/music";
 
 import {
   setTimerSoundEnabled,
@@ -22,6 +23,7 @@ interface PomodoroSettings {
 
 const loading = ref(true);
 const savingPomodoro = ref(false);
+const musicStore = useMusicStore();
 const savingTheme = ref(false);
 
 const savingSound = ref(false);
@@ -159,13 +161,20 @@ const savePomodoroSettings = async () => {
   savingPomodoro.value = true;
 
   try {
-    await api.patch("/pomodoro/settings", {
+    const response = await api.patch("/pomodoro/settings", {
       timerPreset: settings.timerPreset,
       focusDuration: settings.focusDuration,
       shortBreakDuration: settings.shortBreakDuration,
       longBreakDuration: settings.longBreakDuration,
       sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
     });
+
+    const savedSettings =
+      response.data.settings ?? response.data;
+    const focusDuration =
+      savedSettings.focusDuration ?? settings.focusDuration;
+
+    await musicStore.syncMusicForFocusDuration(focusDuration);
 
     successMessage.value = "Pomodoro settings saved successfully.";
   } catch (error: any) {

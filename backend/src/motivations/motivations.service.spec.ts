@@ -1,62 +1,50 @@
-import { NotFoundException } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-
-import { Motivation } from '../entities/motivation.entity';
 import { MotivationsService } from './motivations.service';
 
 describe('MotivationsService', () => {
   let service: MotivationsService;
-  let findMotivations: jest.Mock;
 
-  const motivations: Motivation[] = [1, 2, 3].map((id) => ({
-    id,
-    quote: `Quote ${id}`,
-    author: null,
-    isActive: true,
-    createdAt: new Date('2026-01-01T00:00:00Z'),
-  }));
-
-  beforeEach(async () => {
-    findMotivations = jest.fn().mockResolvedValue(motivations);
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        MotivationsService,
-        {
-          provide: getRepositoryToken(Motivation),
-          useValue: { find: findMotivations },
-        },
-      ],
-    }).compile();
-
-    service = module.get<MotivationsService>(MotivationsService);
+  beforeEach(() => {
+    service = new MotivationsService();
   });
 
   afterEach(() => {
     jest.useRealTimers();
   });
 
-  it('returns the same motivation for every refresh on the same Jakarta date', async () => {
+  it('returns the same external motivation for every refresh on the same Jakarta date', async () => {
     jest.useFakeTimers();
     jest.setSystemTime(new Date('2026-12-08T03:00:00Z'));
+
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        { q: 'Quote 1', a: 'Author 1', h: '' },
+        { q: 'Quote 2', a: 'Author 2', h: '' },
+        { q: 'Quote 3', a: 'Author 3', h: '' },
+      ],
+    } as unknown as Response);
 
     const firstResult = await service.getTodayMotivation();
     const refreshedResult = await service.getTodayMotivation();
 
     expect(firstResult).toEqual({
       date: '2026-12-08',
-      motivation: { id: 3, quote: 'Quote 3', author: null },
+      motivation: { id: 20796, quote: 'Quote 1', author: 'Author 1' },
     });
     expect(refreshedResult).toEqual(firstResult);
-    expect(findMotivations).toHaveBeenCalledWith({
-      where: { isActive: true },
-      order: { id: 'ASC' },
-    });
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
   it('changes motivation at Jakarta midnight and wraps using the active count', async () => {
     jest.useFakeTimers();
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => [
+        { q: 'Quote 1', a: 'Author 1', h: '' },
+        { q: 'Quote 2', a: 'Author 2', h: '' },
+        { q: 'Quote 3', a: 'Author 3', h: '' },
+      ],
+    } as unknown as Response);
 
     jest.setSystemTime(new Date('2026-12-07T16:59:59Z'));
     const beforeMidnight = await service.getTodayMotivation();
@@ -69,23 +57,27 @@ describe('MotivationsService', () => {
 
     expect(beforeMidnight).toEqual({
       date: '2026-12-07',
-      motivation: { id: 2, quote: 'Quote 2', author: null },
+      motivation: { id: 20795, quote: 'Quote 3', author: 'Author 3' },
     });
     expect(afterMidnight).toEqual({
       date: '2026-12-08',
-      motivation: { id: 3, quote: 'Quote 3', author: null },
+      motivation: { id: 20796, quote: 'Quote 1', author: 'Author 1' },
     });
     expect(afterFullCycle).toEqual({
       date: '2026-12-09',
-      motivation: { id: 1, quote: 'Quote 1', author: null },
+      motivation: { id: 20797, quote: 'Quote 2', author: 'Author 2' },
     });
   });
 
-  it('throws NotFoundException when there are no active motivations', async () => {
-    findMotivations.mockResolvedValue([]);
+  it('uses a built-in fallback when ZenQuotes is unavailable', async () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-08T03:00:00Z'));
+    global.fetch = jest.fn().mockRejectedValue(new Error('network unavailable'));
 
-    await expect(service.getTodayMotivation()).rejects.toThrow(
-      NotFoundException,
-    );
+    const result = await service.getTodayMotivation();
+
+    expect(result.date).toBe('2026-12-08');
+    expect(result.motivation.quote).not.toBe('');
+    expect(result.motivation.author).not.toBeNull();
   });
 });

@@ -14,10 +14,17 @@ export class TaskNotificationService {
     task: Task,
     employeeEmail: string,
   ): Promise<void> {
-    const supervisorEmail = task.supervisorEmail;
+    const supervisorEmails = [
+      ...new Set([
+        ...(task.notificationSupervisors ?? []).map(
+          (supervisor) => supervisor.email,
+        ),
+        ...(task.supervisorEmail ? [task.supervisorEmail] : []),
+      ]),
+    ];
 
-    if (!supervisorEmail) {
-      throw new Error('Email atasan belum diisi untuk tugas ini.');
+    if (supervisorEmails.length === 0) {
+      throw new Error('Supervisor belum dipilih untuk tugas ini.');
     }
 
     const host = this.configService.get<string>('SMTP_HOST');
@@ -47,7 +54,7 @@ export class TaskNotificationService {
 
     await transporter.sendMail({
       from,
-      to: supervisorEmail,
+      to: supervisorEmails,
       subject: `Tugas selesai: ${task.title}`,
       text: [
         'Halo,',

@@ -74,18 +74,6 @@ const presets: Array<{
   },
 ];
 
-const presetOptions = computed(() => [
-  ...presets,
-  {
-    name: "Custom" as PresetName,
-    icon: "⚙️",
-    focus: settings.value.focusDuration,
-    shortBreak: settings.value.shortBreakDuration,
-    longBreak: settings.value.longBreakDuration,
-    sessionsBeforeLongBreak: settings.value.sessionsBeforeLongBreak,
-  },
-]);
-
 const tasks = ref<Task[]>([]);
 const settings = ref<TimerSettings>({
   timerPreset: "Pomodoro",
@@ -104,6 +92,19 @@ const loading = ref(true);
 const actionLoading = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
+
+const today = new Date();
+const todayDateTime = [
+  today.getFullYear(),
+  String(today.getMonth() + 1).padStart(2, "0"),
+  String(today.getDate()).padStart(2, "0"),
+].join("-");
+const todayDateLabel = today.toLocaleDateString("id-ID", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 
 const remainingSeconds = ref(0);
 const cycleFocusCount = ref(0);
@@ -274,6 +275,21 @@ const createSession = async (sessionType: SessionType) => {
 
   activeSession.value = session;
   selectedMode.value = sessionType;
+
+  if (sessionType === "Focus") {
+    const taskId = session.taskId ?? selectedTaskId.value;
+    const taskName =
+      taskId === null
+        ? null
+        : (tasks.value.find((task) => task.id === taskId)?.title ?? null);
+
+    window.dispatchEvent(
+      new CustomEvent("pomodoro-task-linked", {
+        detail: { taskId, taskName },
+      }),
+    );
+  }
+
   calculateRemainingTime(session);
   syncMusicWithTimer(session.status === "Running");
   startLocalTimer();
@@ -331,6 +347,11 @@ const processCompletedSession = async (
     console.error("Gagal memutar suara transisi:", error);
   }
 
+  window.dispatchEvent(
+    new CustomEvent("pomodoro-session-completed", {
+      detail: session.sessionType,
+    }),
+  );
   await startNextSession(nextType);
 };
 
@@ -357,7 +378,10 @@ const loadInitialData = async () => {
     };
 
     const taskData = getListData(tasksResponse.data);
-    tasks.value = taskData.filter((task: Task) => task.status === "Pending");
+    tasks.value = taskData.filter(
+      (task: Task) =>
+        task.status === "Pending" || task.status === "In Progress",
+    );
 
     const history = getListData(historyResponse.data);
     updateCycleProgress(history);
@@ -542,7 +566,6 @@ const selectPreset = async (presetName: PresetName) => {
   ) {
     return;
   }
-
   try {
     actionLoading.value = true;
     errorMessage.value = "";
@@ -554,22 +577,19 @@ const selectPreset = async (presetName: PresetName) => {
 
     const data = response.data.settings ?? response.data;
 
-    const preset = presets.find(
-      (item) => item.name === presetName,
-    );
+    const preset = presets.find((item) => item.name === presetName);
+    const currentSettings = settings.value;
 
     settings.value = {
       timerPreset: data.timerPreset ?? presetName,
 
       focusDuration:
-        data.focusDuration ??
-        preset?.focus ??
-        settings.value.focusDuration,
+        data.focusDuration ?? preset?.focus ?? settings.value.focusDuration,
 
       shortBreakDuration:
         data.shortBreakDuration ??
         preset?.shortBreak ??
-        settings.value.shortBreakDuration,
+        settings.value.shortBreakDuration, 
 
       longBreakDuration:
         data.longBreakDuration ??
@@ -582,11 +602,12 @@ const selectPreset = async (presetName: PresetName) => {
         settings.value.sessionsBeforeLongBreak,
     };
 
+    await musicStore.syncMusicForFocusDuration(settings.value.focusDuration);
+
     successMessage.value = `${presetName} preset selected.`;
   } catch (error: any) {
     errorMessage.value =
-      error.response?.data?.message ??
-      "Failed to change timer preset.";
+      error.response?.data?.message ?? "Failed to change timer preset.";
   } finally {
     actionLoading.value = false;
   }
@@ -614,6 +635,9 @@ onUnmounted(() => {
         <p class="eyebrow">FOCUS ON WHAT MATTERS</p>
         <h1>Pomodoro Timer</h1>
         <p class="subtitle">Take one step at a time. You've got this!</p>
+        <time class="today-date" :datetime="todayDateTime">
+          {{ todayDateLabel }}
+        </time>
       </div>
     </header>
 
@@ -720,7 +744,7 @@ onUnmounted(() => {
 
         <div class="mode-grid">
           <button
-            v-for="preset in presetOptions"
+            v-for="preset in presets"
             :key="preset.name"
             class="mode-card"
             :class="{ selected: settings.timerPreset === preset.name }"
@@ -734,6 +758,21 @@ onUnmounted(() => {
               >{{ preset.shortBreak }} min short · {{ preset.longBreak }} min
               long</small
             >
+          </button>
+
+          <button
+            class="mode-card"
+            :class="{ selected: settings.timerPreset === 'Custom' }"
+            :disabled="!!activeSession || actionLoading"
+            @click="selectPreset('Custom')"
+          >
+            <span class="mode-icon">⚙</span>
+            <strong>Custom</strong>
+            <span>{{ settings.focusDuration }} min focus</span>
+            <small>
+              {{ settings.shortBreakDuration }} min short ·
+              {{ settings.longBreakDuration }} min long
+            </small>
           </button>
         </div>
       </section>
@@ -777,7 +816,7 @@ onUnmounted(() => {
 <style scoped>
 .pomodoro-page {
   width: 100%;
-  color: var(--text-main);
+    color: var(--text-main);
 }
 
 .page-header {
@@ -794,13 +833,25 @@ onUnmounted(() => {
 
 .page-header h1 {
   font-size: 27px;
-  color: var(--text-main);
+    color: var(--text-main);
+
 }
 
 .subtitle {
   color: var(--text-muted);
   font-size: 11px;
   margin-top: 8px;
+}
+
+.today-date {
+  display: inline-flex;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--bg-accent);
+  color: var(--accent-hover);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .timer-card {
@@ -835,14 +886,14 @@ onUnmounted(() => {
 }
 
 .timer-description {
-  color: var(--text-secondary);
+  color: var(--text-muted);
   font-size: 11px;
 }
 
 .progress-track {
   width: 85%;
   height: 7px;
-  background: var(--bg-soft);
+  background: var(--bg-muted);
   border-radius: 20px;
   margin-top: 28px;
   overflow: hidden;
@@ -894,7 +945,7 @@ onUnmounted(() => {
 .task-caption {
   margin-top: 22px;
   font-size: 10px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .mode-section {
@@ -949,6 +1000,7 @@ onUnmounted(() => {
 .mode-card strong {
   font-size: 11px;
   color: var(--text-main);
+
 }
 
 .mode-card > span:last-child {

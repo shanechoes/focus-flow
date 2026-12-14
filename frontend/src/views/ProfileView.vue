@@ -272,10 +272,13 @@ onUnmounted(releaseProfilePhotoUrl);
 
 <template>
   <div class="profile-page">
-    <div class="profile-header">
-      <h1>My Profile</h1>
-      <p>Kelola informasi akun dan profil kamu.</p>
-    </div>
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">ACCOUNT SETTINGS</p>
+        <h1>My Profile</h1>
+        <p class="subtitle">Kelola informasi akun dan profil kamu.</p>
+      </div>
+    </header>
 
     <div v-if="loading" class="profile-card message">Memuat profil...</div>
 
@@ -480,50 +483,66 @@ onUnmounted(releaseProfilePhotoUrl);
 
 <style scoped>
 .profile-page {
-  padding: 35px;
+  width: 100%;
   color: var(--text-main);
 }
 
-.profile-header {
-  margin-bottom: 25px;
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 28px;
 }
 
-.profile-header h1 {
-  font-size: 28px;
-  margin-bottom: 8px;
+.eyebrow {
+  margin-bottom: 10px;
+  color: var(--accent-color);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
 }
 
-.profile-header p {
-  color: var(--text-secondary);
+.page-header h1 {
+  color: var(--text-main);
+  font-size: 27px;
+}
+
+.subtitle {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .profile-card {
+  width: 100%;
+  max-width: 900px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 18px;
-  padding: 35px;
-  max-width: 650px;
+  border-radius: 14px;
+  padding: 28px;
+  box-shadow: 0 2px 8px rgba(45, 35, 25, 0.04);
 }
 
 .profile-tabs {
   display: flex;
-  gap: 20px;
-  margin: -35px -35px 30px;
-  padding: 0 35px;
+  gap: 24px;
+  margin: -28px -28px 28px;
+  padding: 0 28px;
   border-bottom: 1px solid var(--border-color);
-  background: var(--bg-soft);
-  border-radius: 17px 17px 0 0;
 }
 
 .profile-tab {
-  padding: 14px 3px 12px;
+  padding: 15px 2px 12px;
   border: 0;
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
 }
 
 .profile-tab.active {
@@ -546,9 +565,10 @@ onUnmounted(releaseProfilePhotoUrl);
   border-radius: 50%;
   background: var(--bg-accent);
   color: var(--accent-color);
-  font-size: 36px;
+  font-size: 34px;
   font-weight: 700;
   overflow: hidden;
+  box-shadow: 0 0 0 5px var(--bg-soft);
 }
 
 .profile-avatar img {
@@ -562,21 +582,26 @@ onUnmounted(releaseProfilePhotoUrl);
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  margin-top: 20px;
+  margin-top: 24px;
 }
 
 .profile-details {
-  display: flex;
-  justify-content: center;
-  gap: 30px;
-  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 540px;
+  margin: 24px auto 0;
 }
 
 .detail-item {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  text-align: left;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  text-align: center;
 }
 
 .detail-item span {
@@ -589,8 +614,8 @@ onUnmounted(releaseProfilePhotoUrl);
 }
 
 .profile-edit-form {
-  max-width: 430px;
-  margin: 22px auto 0;
+  max-width: 480px;
+  margin: 24px auto 0;
   text-align: left;
 }
 
@@ -631,22 +656,26 @@ onUnmounted(releaseProfilePhotoUrl);
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border-color);
-  border-radius: 9px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.action-button:hover:not(:disabled):not(.disabled) {
+  transform: translateY(-1px);
 }
 
 .change-photo {
-  background: #ad665b;
-  border-color: #ad665b;
-  color: #fff;
+  background: var(--accent-color);
+  border-color: var(--accent-color);
+  color: var(--bg-card);
 }
 
 .change-photo:hover:not(.disabled) {
-  background: #9d584e;
-  border-color: #9d584e;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .change-photo.disabled {
@@ -661,7 +690,7 @@ onUnmounted(releaseProfilePhotoUrl);
 .logout-button {
   background: var(--bg-card);
   color: var(--text-main);
-  border-color: #c9c1b8;
+  border-color: var(--border-color);
 }
 
 .logout-button:hover {
@@ -682,14 +711,18 @@ onUnmounted(releaseProfilePhotoUrl);
 }
 
 .profile-content h2 {
-  margin-bottom: 6px;
+  margin: 8px 0 6px;
+  font-size: 20px;
 }
 
 .profile-email {
-  color: var(--text-main);
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
 .password-section {
+  max-width: 560px;
+  margin: 0 auto;
   text-align: left;
 }
 
@@ -743,5 +776,39 @@ onUnmounted(releaseProfilePhotoUrl);
 
 .message {
   color: var(--text-main);
+  padding: 24px 28px;
+}
+
+@media (max-width: 600px) {
+  .page-header h1 {
+    font-size: 23px;
+  }
+
+  .profile-card {
+    padding: 20px;
+  }
+
+  .profile-tabs {
+    gap: 18px;
+    margin: -20px -20px 24px;
+    padding: 0 20px;
+  }
+
+  .profile-details {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-actions {
+    justify-content: stretch;
+  }
+
+  .profile-actions > *,
+  .profile-edit-actions > * {
+    flex: 1 1 auto;
+  }
+
+  .password-section h2 {
+    font-size: 17px;
+  }
 }
 </style>

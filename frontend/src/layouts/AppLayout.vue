@@ -16,11 +16,6 @@ type SessionType = "Focus" | "Short Break" | "Long Break";
 type SessionStatus = "Running" | "Paused" | "Completed" | "Interrupted";
 type Theme = "Light" | "Dark";
 
-interface DailyMotivation {
-  quote: string;
-  author: string;
-}
-
 interface PomodoroSession {
   id: number;
   taskId?: number | null;
@@ -41,11 +36,6 @@ const motivationStore = useMotivationStore();
 const currentMusic = computed(() => musicStore.currentMusic);
 
 const isMusicPlaying = computed(() => musicStore.isPlaying);
-
-const dailyMotivation = ref<DailyMotivation>({
-  quote: "Small steps every day lead to big results.",
-  author: "FocusFlow",
-});
 
 const sidebarProfilePhotoUrl = ref<string | null>(null);
 let isLayoutMounted = false;
@@ -102,22 +92,6 @@ const loadAppTheme = async () => {
   }
 };
 
-const loadTodayMotivation = async () => {
-  try {
-    const response = await api.get("/motivations/today");
-    const motivation = response.data?.motivation;
-
-    if (motivation?.quote) {
-      dailyMotivation.value = {
-        quote: motivation.quote,
-        author: motivation.author || "FocusFlow",
-      };
-    }
-  } catch (error) {
-    console.error("Failed to load daily motivation:", error);
-  }
-};
-
 const isTimerPage = computed(() => {
   return route.path === "/dashboard/timer";
 });
@@ -160,6 +134,10 @@ let lastFocusTaskId: number | null = null;
 const miniIsRunning = computed(() => miniSession.value?.status === "Running");
 
 const miniIsPaused = computed(() => miniSession.value?.status === "Paused");
+
+const syncMiniMusicWithTimer = (running: boolean) => {
+  void musicStore.ensureMusicSelected(running);
+};
 
 const miniMode = computed(
   () => miniSession.value?.sessionType ?? "Ready to focus",
@@ -286,6 +264,7 @@ const startNextMiniSession = async (
 
     miniSession.value = nextSession;
     calculateMiniRemaining(nextSession);
+    syncMiniMusicWithTimer(nextSession.status === "Running");
 
     // Bel berbunyi setelah sesi baru berhasil dimulai
     void playTimerTransitionSound();
@@ -332,6 +311,7 @@ const loadMiniSession = async () => {
       (session.status === "Running" || session.status === "Paused")
     ) {
       miniSession.value = session;
+      syncMiniMusicWithTimer(session.status === "Running");
 
       if (session.sessionType === "Focus") {
         lastFocusTaskId = session.taskId ?? null;
@@ -341,6 +321,7 @@ const loadMiniSession = async () => {
     } else {
       miniSession.value = null;
       miniRemainingSeconds.value = 0;
+      syncMiniMusicWithTimer(false);
     }
 
     miniError.value = false;
@@ -423,7 +404,6 @@ onMounted(async () => {
   isLayoutMounted = true;
   window.addEventListener("profile-photo-updated", loadSidebarProfilePhoto);
   void loadSidebarProfilePhoto();
-  void loadTodayMotivation();
 
   applyTheme("Light");
   await loadAppTheme();
@@ -597,8 +577,17 @@ onUnmounted(() => {
       <section class="motivation-card">
         <div class="card-icon">✦</div>
         <p class="card-label">DAILY MOTIVATION</p>
-        <h3>{{ dailyMotivation.quote }}</h3>
-        <p class="quote-author">— {{ dailyMotivation.author }}</p>
+        <h3>
+          {{
+            motivationStore.dailyMotivation?.motivation.quote ||
+            "Small steps every day lead to big results."
+          }}
+        </h3>
+        <p class="quote-author">
+          — {{
+            motivationStore.dailyMotivation?.motivation.author || "FocusFlow"
+          }}
+        </p>
       </section>
 
       <!-- Kartu Musik -->
@@ -1001,11 +990,7 @@ a {
 /* RESPONSIVE */
 @media (max-width: 1200px) {
   .app-layout {
-    grid-template-columns: 190px minmax(250px, 1fr) 280px;
-  }
-
-  .app-layout:not(.timer-page) .right-panel {
-    display: none;
+    grid-template-columns: 190px minmax(250px, 1fr) 280px 230px;
   }
 
   .app-layout.timer-page {
@@ -1018,7 +1003,8 @@ a {
 }
 
 @media (max-width: 850px) {
-  .app-layout {
+  .app-layout,
+  .app-layout.timer-page {
     grid-template-columns: 75px minmax(0, 1fr);
   }
 
@@ -1053,12 +1039,8 @@ a {
     padding: 25px 18px;
   }
 
-  /* Motivasi dan musik tetap terlihat di halaman Timer */
-  .app-layout.timer-page {
-    grid-template-columns: 75px minmax(0, 1fr);
-  }
-
-  .app-layout.timer-page .right-panel {
+  /* Motivasi dan musik tetap terlihat di semua halaman */
+  .right-panel {
     grid-column: 2;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1066,8 +1048,8 @@ a {
     padding: 15px;
   }
 
-  .app-layout.timer-page .motivation-card,
-  .app-layout.timer-page .music-card {
+  .motivation-card,
+  .global-music-card {
     margin-bottom: 0;
     min-width: 0;
   }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import api from "../services/api";
+import { useMusicStore } from "../stores/music";
 
 import {
   prepareTimerSound,
@@ -97,6 +98,7 @@ const settings = ref<TimerSettings>({
 const activeSession = ref<PomodoroSession | null>(null);
 const selectedTaskId = ref<number | null>(null);
 const selectedMode = ref<SessionType>("Focus");
+const musicStore = useMusicStore();
 
 const loading = ref(true);
 const actionLoading = ref(false);
@@ -107,6 +109,10 @@ const remainingSeconds = ref(0);
 const cycleFocusCount = ref(0);
 
 let timerInterval: ReturnType<typeof setInterval> | null = null;
+
+const syncMusicWithTimer = (running: boolean) => {
+  void musicStore.ensureMusicSelected(running);
+};
 
 const isRunning = computed(() => activeSession.value?.status === "Running");
 const isPaused = computed(() => activeSession.value?.status === "Paused");
@@ -269,6 +275,7 @@ const createSession = async (sessionType: SessionType) => {
   activeSession.value = session;
   selectedMode.value = sessionType;
   calculateRemainingTime(session);
+  syncMusicWithTimer(session.status === "Running");
   startLocalTimer();
   return session;
 };
@@ -370,7 +377,12 @@ const loadInitialData = async () => {
         selectedTaskId.value = active.taskId ?? null;
       }
       calculateRemainingTime(active);
-      if (active.status === "Running") startLocalTimer();
+      if (active.status === "Running") {
+        syncMusicWithTimer(true);
+        startLocalTimer();
+      } else {
+        syncMusicWithTimer(false);
+      }
     } else {
       activeSession.value = null;
       remainingSeconds.value = 0;
@@ -401,6 +413,7 @@ const pauseSession = async () => {
       throw new Error("The server did not return the paused session.");
     activeSession.value = session;
     calculateRemainingTime(session);
+    syncMusicWithTimer(false);
   } catch (error: any) {
     errorMessage.value =
       error.response?.data?.message ??
@@ -425,6 +438,7 @@ const resumeSession = async () => {
       throw new Error("The server did not return the resumed session.");
     activeSession.value = session;
     calculateRemainingTime(session);
+    syncMusicWithTimer(true);
     startLocalTimer();
   } catch (error: any) {
     errorMessage.value =
@@ -498,6 +512,7 @@ const interruptSession = async () => {
     activeSession.value = null;
     remainingSeconds.value = 0;
     selectedMode.value = "Focus";
+    syncMusicWithTimer(false);
     successMessage.value = "Session interrupted. No next session was started.";
     await loadHistory();
   } catch (error: any) {

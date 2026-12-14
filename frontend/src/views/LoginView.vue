@@ -81,41 +81,9 @@ async function handleLogin() {
 <template>
   <main class="auth-page">
     <div class="auth-card">
-      <section class="auth-decoration">
-        <div class="brand">
-          <span class="brand-icon">✓</span>
-          <span>FocusFlow</span>
-        </div>
-
-        <div class="decoration-content">
-          <span class="eyebrow">YOUR PRODUCTIVITY SPACE</span>
-
-          <h1>
-            Make every day
-            <span>count.</span>
-          </h1>
-
-          <p>
-            Plan your tasks, stay focused, and celebrate every small
-            achievement.
-          </p>
-
-          <div class="quote-card">
-            <span class="quote-icon">✦</span>
-            <p>
-              "Great things are done by a series of small things brought
-              together."
-            </p>
-            <small>— Vincent van Gogh</small>
-          </div>
-        </div>
-
-        <div class="decoration-footer">Small steps. Big progress. ✨</div>
-      </section>
-
       <section class="auth-form-section">
         <div class="auth-form">
-          <div class="mobile-brand">
+          <div class="auth-brand">
             <span class="brand-icon">✓</span>
             FocusFlow
           </div>
@@ -136,6 +104,7 @@ async function handleLogin() {
                 type="email"
                 placeholder="name@example.com"
                 autocomplete="email"
+                autofocus
                 required
               />
             </div>
@@ -204,34 +173,16 @@ async function handleLogin() {
 
 .auth-card {
   width: 100%;
-  max-width: 1020px;
+  max-width: 520px;
   min-height: 620px;
-  display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 22px;
   overflow: hidden;
   box-shadow: 0 20px 60px rgba(90, 70, 55, 0.08);
-}
-
-/* LEFT PANEL */
-
-.auth-decoration {
-  padding: 42px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  background: linear-gradient(145deg, var(--bg-accent), var(--bg-soft));
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--text-main);
-  font-size: 21px;
-  font-weight: 800;
 }
 
 .brand-icon {
@@ -247,10 +198,6 @@ async function handleLogin() {
   font-weight: 700;
 }
 
-.decoration-content {
-  max-width: 350px;
-}
-
 .eyebrow {
   color: var(--accent-color);
   font-size: 10px;
@@ -258,60 +205,9 @@ async function handleLogin() {
   font-weight: 800;
 }
 
-.decoration-content h1 {
-  color: var(--text-main);
-  font-size: 43px;
-  line-height: 1.2;
-  letter-spacing: -1.5px;
-  margin: 18px 0;
-}
-
-.decoration-content h1 span {
-  display: block;
-  color: var(--accent-color);
-}
-
-.decoration-content > p {
-  color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.9;
-}
-
-.quote-card {
-  margin-top: 40px;
-  padding: 22px;
-  border-radius: 15px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-}
-
-.quote-icon {
-  color: var(--accent-color);
-  font-size: 23px;
-}
-
-.quote-card p {
-  color: var(--text-main);
-  font-size: 12px;
-  line-height: 1.8;
-  margin: 10px 0;
-  font-style: italic;
-}
-
-.quote-card small {
-  color: var(--text-muted);
-  font-size: 10px;
-}
-
-.decoration-footer {
-  color: var(--text-muted);
-  font-size: 11px;
-}
-
-/* RIGHT PANEL */
-
 .auth-form-section {
-  padding: 55px;
+  width: 100%;
+  padding: 55px 80px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -323,8 +219,14 @@ async function handleLogin() {
   max-width: 360px;
 }
 
-.mobile-brand {
-  display: none;
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-main);
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 40px;
 }
 
 .auth-form h2 {
@@ -490,22 +392,8 @@ async function handleLogin() {
     display: block;
   }
 
-  .auth-decoration {
-    display: none;
-  }
-
   .auth-form-section {
     padding: 42px 27px;
-  }
-
-  .mobile-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--text-main);
-    font-weight: 800;
-    font-size: 20px;
-    margin-bottom: 40px;
   }
 
   .auth-form h2 {

@@ -196,8 +196,6 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
       playerVars: {
         autoplay: 1,
         controls: 1,
-        loop: 1,
-        playlist: videoId,
         rel: 0,
         playsinline: 1,
       },
@@ -232,9 +230,8 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
             musicStore.setPlayingStatus(false);
             stopProgressInterval();
           } else if (event.data === YT.PlayerState.ENDED) {
-            // Pastikan video kembali ke awal dan diputar lagi.
-            event.target.seekTo(0, true);
-            event.target.playVideo();
+            musicStore.setPlayingStatus(false);
+            stopProgressInterval();
           }
         },
 

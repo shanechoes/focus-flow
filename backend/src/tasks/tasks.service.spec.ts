@@ -1,10 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Task, TaskPriority, TaskStatus } from '../entities/task.entity';
 import { PomodoroSession } from '../entities/pomodoro-session.entity';
 import { UserRole } from '../entities/user.entity';
 import { TasksService } from './tasks.service';
+import { TaskNotificationService } from './task-notification.service';
 import { UsersService } from '../users/users.service';
 
 describe('TasksService', () => {
@@ -39,6 +44,9 @@ describe('TasksService', () => {
   let usersService: {
     findById: jest.Mock;
   };
+  let taskNotificationService: {
+    sendTaskCompletedNotification: jest.Mock;
+  };
 
   beforeEach(async () => {
     taskListQuery = {
@@ -71,6 +79,9 @@ describe('TasksService', () => {
     usersService = {
       findById: jest.fn(),
     };
+    taskNotificationService = {
+      sendTaskCompletedNotification: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -87,6 +98,10 @@ describe('TasksService', () => {
           provide: UsersService,
           useValue: usersService,
         },
+        {
+          provide: TaskNotificationService,
+          useValue: taskNotificationService,
+        },
       ],
     }).compile();
 
@@ -95,6 +110,24 @@ describe('TasksService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('returns not found when a task has no image', async () => {
+    taskRepository.findOne.mockResolvedValue(
+      Object.assign(new Task(), { id: 1, imagePath: null }),
+    );
+
+    await expect(
+      service.getImage(1, 2, UserRole.MEMBER),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('checks task ownership before returning an image', async () => {
+    taskRepository.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.getImage(1, 999, UserRole.MEMBER),
+    ).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('adds total focus time to each task', async () => {
@@ -118,7 +151,7 @@ describe('TasksService', () => {
     );
   });
 
-  it('completes a task without sending an email notification', async () => {
+  it('emails the task supervisor when a member completes a task', async () => {
     const task = Object.assign(new Task(), {
       id: 1,
       userId: 2,
@@ -129,6 +162,10 @@ describe('TasksService', () => {
       priority: TaskPriority.MEDIUM,
       status: TaskStatus.PENDING,
       completedAt: null,
+    });
+    usersService.findById.mockResolvedValue({
+      id: 2,
+      email: 'member@example.com',
     });
     taskRepository.findOne.mockResolvedValue(task);
     taskRepository.save.mockImplementation(async (savedTask) => savedTask);
@@ -141,6 +178,99 @@ describe('TasksService', () => {
 
     expect(task.status).toBe(TaskStatus.COMPLETED);
     expect(result).toBe(task);
+    expect(taskNotificationService.sendTaskCompletedNotification).toHaveBeenCalledWith(
+      task,
+      'member@example.com',
+    );
+  });
+
+  it('emails every selected supervisor when a member completes a task', async () => {
+    const supervisors = [
+      { id: 3, name: 'First Supervisor', email: 'first@example.com' },
+      { id: 4, name: 'Second Supervisor', email: 'second@example.com' },
+    ];
+    const task = Object.assign(new Task(), {
+      id: 1,
+      userId: 2,
+      title: 'Build website section',
+      supervisorEmail: null,
+      notificationSupervisors: supervisors,
+      status: TaskStatus.PENDING,
+    });
+    usersService.findById.mockResolvedValue({
+      id: 2,
+      email: 'member@example.com',
+    });
+    taskRepository.findOne.mockResolvedValue(task);
+    taskRepository.save.mockImplementation(async (savedTask) => savedTask);
+
+    await service.complete(1, 2, UserRole.MEMBER);
+
+    expect(taskNotificationService.sendTaskCompletedNotification).toHaveBeenCalledWith(
+      task,
+      'member@example.com',
+    );
+    expect(taskRepository.findOne).toHaveBeenCalledWith(
+      expect.objectContaining({
+        relations: { notificationSupervisors: true },
+      }),
+    );
+  });
+
+  it('does not send an email when a task has no supervisor email', async () => {
+    const task = Object.assign(new Task(), {
+      id: 1,
+      userId: 2,
+      title: 'Build website section',
+      supervisorEmail: null,
+      status: TaskStatus.PENDING,
+    });
+    taskRepository.findOne.mockResolvedValue(task);
+    taskRepository.save.mockImplementation(async (savedTask) => savedTask);
+
+    await service.complete(1, 2, UserRole.MEMBER);
+
+    expect(taskNotificationService.sendTaskCompletedNotification).not.toHaveBeenCalled();
+  });
+
+  it('reports an email failure after marking the task completed', async () => {
+    const task = Object.assign(new Task(), {
+      id: 1,
+      userId: 2,
+      title: 'Build website section',
+      supervisorEmail: 'boss@example.com',
+      status: TaskStatus.PENDING,
+    });
+    usersService.findById.mockResolvedValue({
+      id: 2,
+      email: 'member@example.com',
+    });
+    taskRepository.findOne.mockResolvedValue(task);
+    taskRepository.save.mockImplementation(async (savedTask) => savedTask);
+    taskNotificationService.sendTaskCompletedNotification.mockRejectedValue(
+      new Error('SMTP unavailable'),
+    );
+
+    await expect(
+      service.complete(1, 2, UserRole.MEMBER),
+    ).rejects.toThrow('email notifikasi gagal dikirim');
+    expect(task.status).toBe(TaskStatus.COMPLETED);
+  });
+
+  it('does not send duplicate notifications for an already completed task', async () => {
+    const task = Object.assign(new Task(), {
+      id: 1,
+      userId: 2,
+      title: 'Build website section',
+      supervisorEmail: 'boss@example.com',
+      status: TaskStatus.COMPLETED,
+    });
+    taskRepository.findOne.mockResolvedValue(task);
+    taskRepository.save.mockImplementation(async (savedTask) => savedTask);
+
+    await service.complete(1, 2, UserRole.MEMBER);
+
+    expect(taskNotificationService.sendTaskCompletedNotification).not.toHaveBeenCalled();
   });
 
   it('marks a pending task as in progress', async () => {
@@ -209,6 +339,55 @@ describe('TasksService', () => {
       }),
     );
     expect(task.userId).toBe(8);
+  });
+
+  it('saves selected Supervisor accounts as task notification recipients', async () => {
+    const supervisors = [
+      {
+        id: 3,
+        name: 'First Supervisor',
+        email: 'first@example.com',
+        role: UserRole.SUPERVISOR,
+      },
+      {
+        id: 4,
+        name: 'Second Supervisor',
+        email: 'second@example.com',
+        role: UserRole.SUPERVISOR,
+      },
+    ];
+    usersService.findById
+      .mockResolvedValueOnce(supervisors[0])
+      .mockResolvedValueOnce(supervisors[1]);
+    taskRepository.save.mockImplementation(async (task) => task);
+
+    await service.create(
+      { title: 'Prepare report', supervisorIds: [3, 4] },
+      2,
+      UserRole.MEMBER,
+    );
+
+    expect(taskRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 2,
+        notificationSupervisors: supervisors,
+      }),
+    );
+  });
+
+  it('rejects selected accounts that are not Supervisors', async () => {
+    usersService.findById.mockResolvedValue({
+      id: 3,
+      role: UserRole.MEMBER,
+    });
+
+    await expect(
+      service.create(
+        { title: 'Prepare report', supervisorIds: [3] },
+        2,
+        UserRole.MEMBER,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('does not let members assign tasks to other users', async () => {

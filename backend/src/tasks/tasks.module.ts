@@ -8,6 +8,7 @@ import { Task } from '../entities/task.entity';
 import { PomodoroSession } from '../entities/pomodoro-session.entity';
 import { AuthModule } from '../auth/auth.module';
 import { UsersModule } from '../users/users.module';
+import { TaskNotificationService } from './task-notification.service';
 
 @Module({
   imports: [
@@ -16,7 +17,7 @@ import { UsersModule } from '../users/users.module';
     UsersModule,
   ],
   controllers: [TasksController],
-  providers: [TasksService],
+  providers: [TasksService, TaskNotificationService],
   exports: [TasksService],
 })
 export class TasksModule {}

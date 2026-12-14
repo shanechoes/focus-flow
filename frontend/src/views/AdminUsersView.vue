@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { AxiosError } from 'axios';
 import api from '../services/api';
@@ -10,16 +10,72 @@ interface ManagedUser {
   name: string;
   email: string;
   role: UserRole;
+  profilePhoto: string | null;
   createdAt: string;
 }
 
 const authStore = useAuthStore();
 const router = useRouter();
 const users = ref<ManagedUser[]>([]);
+const userPhotoUrls = ref<Record<number, string>>({});
+const userPhotoErrors = ref<Record<number, string>>({});
 const loading = ref(false);
 const savingUserId = ref<number | null>(null);
 const errorMessage = ref('');
 const successMessage = ref('');
+const roleCounts = computed(() => ({
+  members: users.value.filter(user => user.role === 'Member').length,
+  supervisors: users.value.filter(user => user.role === 'Supervisor').length,
+  admins: users.value.filter(user => user.role === 'Admin').length,
+}));
+
+const getInitials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(part => part.charAt(0).toUpperCase())
+    .join('') || '?';
+
+const getRoleLabel = (role: UserRole) =>
+  role === 'Supervisor' ? 'Atasan' : role === 'Member' ? 'Anggota' : 'Admin';
+
+let isViewMounted = false;
+
+const releaseUserPhotoUrls = () => {
+  Object.values(userPhotoUrls.value).forEach(URL.revokeObjectURL);
+  userPhotoUrls.value = {};
+  userPhotoErrors.value = {};
+};
+
+const loadUserPhotos = async (userList: ManagedUser[]) => {
+  releaseUserPhotoUrls();
+
+  await Promise.all(
+    userList
+      .filter(user => user.profilePhoto)
+      .map(async user => {
+        try {
+          const response = await api.get(
+            `/users/admin/users/${user.id}/photo`,
+            { responseType: 'blob' },
+          );
+          const photoUrl = URL.createObjectURL(response.data);
+          if (isViewMounted) {
+            userPhotoUrls.value[user.id] = photoUrl;
+          } else {
+            URL.revokeObjectURL(photoUrl);
+          }
+        } catch (error) {
+          console.error(`Gagal memuat foto profil pengguna #${user.id}:`, error);
+          if (isViewMounted) {
+            userPhotoErrors.value[user.id] =
+              'Foto profil gagal dimuat; inisial ditampilkan.';
+          }
+        }
+      }),
+  );
+};
 
 const loadUsers = async () => {
   loading.value = true;
@@ -28,6 +84,7 @@ const loadUsers = async () => {
   try {
     const response = await api.get('/users/admin/users');
     users.value = response.data;
+    await loadUserPhotos(users.value);
   } catch (error) {
     console.error('Gagal memuat daftar pengguna:', error);
     errorMessage.value =
@@ -79,156 +136,647 @@ const updateRole = async (user: ManagedUser, event: Event) => {
   }
 };
 
-onMounted(loadUsers);
+onMounted(() => {
+  isViewMounted = true;
+  void loadUsers();
+});
+
+onUnmounted(() => {
+  isViewMounted = false;
+  releaseUserPhotoUrls();
+});
 </script>
 
 <template>
   <section class="admin-page">
-    <header>
-      <p class="eyebrow">ADMINISTRATION</p>
-      <h1>Pengguna &amp; Role</h1>
-      <p>Atur akses anggota dan atasan FocusFlow.</p>
+    <header class="page-header">
+      <div>
+        <p class="eyebrow"><span></span> ADMIN WORKSPACE</p>
+        <h1>Pengguna &amp; Role</h1>
+        <p class="page-description">
+          Kelola akun dan atur akses tim FocusFlow.
+        </p>
+      </div>
+      <div class="header-badge">
+        <span aria-hidden="true">✦</span>
+        Kontrol akses
+      </div>
     </header>
 
-    <p v-if="errorMessage" class="message error">{{ errorMessage }}</p>
-    <p v-if="successMessage" class="message success">{{ successMessage }}</p>
-
-    <div v-if="loading" class="state">Memuat pengguna...</div>
-    <div v-else-if="users.length === 0" class="state">
-      Belum ada pengguna.
-    </div>
-    <div v-else class="user-list">
-      <article v-for="user in users" :key="user.id" class="user-row">
-        <div class="user-info">
-          <strong>{{ user.name }}</strong>
-          <span>{{ user.email }}</span>
+    <section
+      v-if="!loading && !errorMessage && users.length"
+      class="role-summary"
+      aria-label="Ringkasan role pengguna"
+    >
+      <article class="summary-card">
+        <div class="summary-icon member-icon" aria-hidden="true">♙</div>
+        <div>
+          <span>Anggota</span>
+          <strong>{{ roleCounts.members }}</strong>
         </div>
-
-        <label class="role-control">
-          <span>Role</span>
-          <select
-            :value="user.role"
-            :disabled="savingUserId === user.id"
-            @change="updateRole(user, $event)"
-          >
-            <option value="Member">Anggota</option>
-            <option value="Supervisor">Atasan</option>
-            <option value="Admin">Admin</option>
-          </select>
-        </label>
       </article>
+      <article class="summary-card">
+        <div class="summary-icon supervisor-icon" aria-hidden="true">✦</div>
+        <div>
+          <span>Atasan</span>
+          <strong>{{ roleCounts.supervisors }}</strong>
+        </div>
+      </article>
+      <article class="summary-card">
+        <div class="summary-icon admin-icon" aria-hidden="true">⚙</div>
+        <div>
+          <span>Admin</span>
+          <strong>{{ roleCounts.admins }}</strong>
+        </div>
+      </article>
+    </section>
+
+    <p v-if="errorMessage" class="message error" role="alert">
+      <span aria-hidden="true">!</span>
+      {{ errorMessage }}
+    </p>
+    <p v-if="successMessage" class="message success" role="status">
+      <span aria-hidden="true">✓</span>
+      {{ successMessage }}
+    </p>
+
+    <div v-if="loading" class="state" role="status" aria-live="polite">
+      <span class="loading-mark" aria-hidden="true"></span>
+      Memuat daftar pengguna...
     </div>
+    <div v-else-if="users.length === 0" class="empty-state">
+      <div class="empty-icon" aria-hidden="true">♙</div>
+      <h2>Belum ada pengguna</h2>
+      <p>Akun yang terdaftar akan muncul di sini.</p>
+    </div>
+    <section v-else class="users-section">
+      <div class="section-header">
+        <div>
+          <h2>Daftar akun</h2>
+          <p>Pilih role untuk mengatur hak akses setiap pengguna.</p>
+        </div>
+        <span class="account-count">{{ users.length }} akun</span>
+      </div>
+
+      <div class="user-grid">
+        <article v-for="user in users" :key="user.id" class="user-card">
+          <div class="user-card-header">
+            <div class="user-identity">
+              <div
+                class="user-avatar"
+                :class="`avatar-${user.role.toLowerCase()}`"
+                :title="userPhotoErrors[user.id]"
+                aria-hidden="true"
+              >
+                <img
+                  v-if="userPhotoUrls[user.id]"
+                  :src="userPhotoUrls[user.id]"
+                  alt=""
+                />
+                <span v-else>{{ getInitials(user.name) }}</span>
+              </div>
+              <div class="user-info">
+                <h3>{{ user.name }}</h3>
+                <span>{{ user.email }}</span>
+              </div>
+            </div>
+            <span class="role-badge" :class="`role-${user.role.toLowerCase()}`">
+              {{ getRoleLabel(user.role) }}
+            </span>
+          </div>
+
+          <div class="user-card-footer">
+            <div class="role-hint">
+              <span class="role-indicator" aria-hidden="true"></span>
+              <span>Hak akses akun</span>
+            </div>
+            <label class="role-control">
+              <span>Ubah role</span>
+              <select
+                :value="user.role"
+                :aria-label="`Ubah role ${user.name}`"
+                :disabled="savingUserId === user.id"
+                @change="updateRole(user, $event)"
+              >
+                <option value="Member">Anggota</option>
+                <option value="Supervisor">Atasan</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </label>
+          </div>
+          <div v-if="savingUserId === user.id" class="saving-indicator">
+            Menyimpan perubahan...
+          </div>
+        </article>
+      </div>
+    </section>
   </section>
 </template>
 
 <style scoped>
 .admin-page {
-  max-width: 900px;
+  max-width: 1080px;
   margin: 0 auto;
+  padding-bottom: 30px;
 }
 
-header {
-  margin-bottom: 24px;
+.page-header {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  overflow: hidden;
+  margin-bottom: 22px;
+  padding: 27px 30px;
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 90% 15%, rgba(234, 180, 160, 0.19), transparent 30%),
+    var(--bg-card);
+  box-shadow: 0 8px 26px rgba(75, 58, 48, 0.04);
 }
 
 .eyebrow {
-  color: #a96559;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
-  margin-bottom: 10px;
-}
-
-h1 {
-  font-size: 27px;
-}
-
-header > p:last-child {
-  color: #77736d;
-  font-size: 12px;
-  margin-top: 8px;
-}
-
-.user-list,
-.state {
-  background: white;
-  border: 1px solid #f0ece6;
-  border-radius: 12px;
-}
-
-.user-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 17px 20px;
-  border-bottom: 1px solid #f0ece6;
+  gap: 7px;
+  color: var(--accent-color);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+  margin-bottom: 9px;
 }
 
-.user-row:last-child {
-  border-bottom: 0;
+.eyebrow span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-color);
+  box-shadow: 0 0 0 4px var(--bg-accent);
+}
+
+.page-header h1 {
+  color: var(--text-main);
+  font-size: 26px;
+  letter-spacing: -0.5px;
+}
+
+.page-description {
+  margin-top: 7px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.header-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 10px 13px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-soft);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.header-badge span {
+  color: var(--accent-color);
+  font-size: 15px;
+}
+
+.role-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+  margin-bottom: 27px;
+}
+
+.summary-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 15px 17px;
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  background: var(--bg-card);
+  box-shadow: 0 5px 16px rgba(75, 58, 48, 0.035);
+}
+
+.summary-icon {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+  font-size: 17px;
+}
+
+.member-icon {
+  background: #fdf1e5;
+  color: #ae784e;
+}
+
+.supervisor-icon {
+  background: #f1edf8;
+  color: #79669d;
+}
+
+.admin-icon {
+  background: #edf5ec;
+  color: #5a805f;
+}
+
+.summary-card > div:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.summary-card span {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.summary-card strong {
+  color: var(--text-main);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.users-section {
+  padding: 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--bg-card);
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 15px;
+}
+
+.section-header h2 {
+  color: var(--text-main);
+  font-size: 15px;
+}
+
+.section-header p {
+  margin-top: 5px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.account-count {
+  flex: 0 0 auto;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-accent);
+  color: var(--accent-color);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.user-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.user-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+  background: var(--bg-card);
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.user-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(173, 102, 91, 0.32);
+  box-shadow: 0 8px 22px rgba(75, 58, 48, 0.07);
+}
+
+.user-card-header,
+.user-identity,
+.user-card-footer {
+  display: flex;
+  align-items: center;
+}
+
+.user-card-header {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.user-identity {
+  min-width: 0;
+  gap: 11px;
+}
+
+.user-avatar {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 13px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-avatar span {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+}
+
+.avatar-member {
+  background: #fdf1e5;
+  color: #ae784e;
+}
+
+.avatar-supervisor {
+  background: #f1edf8;
+  color: #79669d;
+}
+
+.avatar-admin {
+  background: #edf5ec;
+  color: #5a805f;
 }
 
 .user-info {
   display: grid;
-  gap: 5px;
   min-width: 0;
+  gap: 4px;
 }
 
-.user-info strong {
-  color: #57524c;
-  font-size: 13px;
+.user-info h3 {
+  overflow: hidden;
+  color: var(--text-main);
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.user-info span,
-.role-control span {
-  color: #817a72;
-  font-size: 11px;
-  overflow-wrap: anywhere;
+.user-info span {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.role-badge {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.role-member {
+  background: #fdf1e5;
+  color: #9d6943;
+}
+
+.role-supervisor {
+  background: #f1edf8;
+  color: #6e5a92;
+}
+
+.role-admin {
+  background: #edf5ec;
+  color: #4f7655;
+}
+
+.user-card-footer {
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 15px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border-color);
+}
+
+.role-hint {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.role-indicator {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #93aa87;
 }
 
 .role-control {
   display: grid;
-  gap: 6px;
+  flex: 0 0 145px;
+  gap: 5px;
+}
+
+.role-control > span {
+  color: var(--text-secondary);
+  font-size: 9px;
 }
 
 .role-control select {
-  min-width: 135px;
-  padding: 9px;
-  border: 1px solid #eee8e2;
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #fdfcfb;
-  color: #57524c;
+  outline: none;
+  background: var(--bg-main);
+  color: var(--text-main);
+  font-size: 10px;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.state {
-  padding: 30px;
-  color: #77736d;
-  font-size: 12px;
+.role-control select:focus {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px var(--bg-accent);
+}
+
+.role-control select:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.saving-indicator {
+  margin-top: 8px;
+  color: var(--accent-color);
+  font-size: 9px;
+  text-align: right;
+}
+
+.state,
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 38px 20px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
   text-align: center;
+  font-size: 11px;
+}
+
+.loading-mark {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--border-color);
+  border-top-color: var(--accent-color);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.empty-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--bg-accent);
+  color: var(--accent-color);
+  font-size: 20px;
+}
+
+.empty-state h2 {
+  color: var(--text-main);
+  font-size: 14px;
+}
+
+.empty-state p {
+  font-size: 11px;
 }
 
 .message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-bottom: 15px;
-  padding: 11px 13px;
-  border-radius: 8px;
-  font-size: 12px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 11px;
 }
 
 .message.error {
+  border-color: #f1d2cc;
+  background: #fff5f2;
   color: #a44f47;
-  background: #fff0ed;
 }
 
 .message.success {
+  border-color: #d7e8d5;
+  background: #f1f8ef;
   color: #4f7655;
-  background: #edf5ec;
 }
 
-@media (max-width: 520px) {
-  .user-row {
+@media (max-width: 700px) {
+  .page-header {
+    align-items: flex-start;
+    padding: 23px;
+  }
+
+  .header-badge {
+    display: none;
+  }
+
+  .users-section {
+    padding: 15px;
+  }
+
+  .user-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 460px) {
+  .page-header {
+    padding: 20px;
+  }
+
+  .page-header h1 {
+    font-size: 22px;
+  }
+
+  .role-summary {
+    gap: 7px;
+  }
+
+  .summary-card {
     align-items: flex-start;
     flex-direction: column;
+    gap: 8px;
+    padding: 11px;
+  }
+
+  .summary-icon {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+
+  .summary-card strong {
+    font-size: 18px;
+  }
+
+  .section-header {
+    align-items: flex-start;
+  }
+
+  .user-card {
+    padding: 13px;
+  }
+
+  .user-card-header {
+    align-items: flex-start;
+  }
+
+  .user-card-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .role-control {
+    flex-basis: auto;
+    width: 100%;
   }
 }
 </style>

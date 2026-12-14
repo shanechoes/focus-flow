@@ -30,6 +30,7 @@ interface PomodoroSession {
   startedAt: string;
   totalPausedSeconds: number;
   status: SessionStatus;
+  continuationTaskId?: number | null;
 }
 
 const route = useRoute();
@@ -145,7 +146,6 @@ let miniInterval: ReturnType<typeof setInterval> | null = null;
 let completionToastTimeout: ReturnType<typeof setTimeout> | null = null;
 let isCheckingSession = false;
 let isTransitioning = false;
-let lastFocusTaskId: number | null = null;
 
 const miniIsRunning = computed(() => miniSession.value?.status === "Running");
 
@@ -342,10 +342,6 @@ const startNextMiniSession = async (
   showCompletionToast(completed.sessionType);
 
   try {
-    if (completed.sessionType === "Focus") {
-      lastFocusTaskId = completed.taskId ?? null;
-    }
-
     const nextType: SessionType =
       completed.sessionType === "Focus"
         ? nextBreakType === "Long Break"
@@ -361,8 +357,8 @@ const startNextMiniSession = async (
     };
 
     // Menghubungkan Focus berikutnya dengan task sebelumnya
-    if (nextType === "Focus" && lastFocusTaskId !== null) {
-      payload.taskId = lastFocusTaskId;
+    if (nextType === "Focus" && completed.continuationTaskId != null) {
+      payload.taskId = completed.continuationTaskId;
     }
 
     const response = await api.post("/pomodoro/sessions/start", payload);
@@ -379,13 +375,6 @@ const startNextMiniSession = async (
     // Bel berbunyi setelah sesi baru berhasil dimulai
     void playTimerTransitionSound();
 
-    if (nextType === "Focus") {
-      lastFocusTaskId = nextSession.taskId ?? null;
-    }
-
-    if (nextType === "Focus" && completed.sessionType === "Long Break") {
-      lastFocusTaskId = null;
-    }
   } catch (error) {
     console.error("Mini timer transition error:", error);
     miniError.value = true;
@@ -411,6 +400,7 @@ const loadMiniSession = async () => {
     const session = getSessionFromResponse(data);
 
     if (session?.status === "Completed") {
+      session.continuationTaskId = data.continuationTaskId ?? null;
       await startNextMiniSession(session, data.nextBreakType);
 
       return;
@@ -421,10 +411,6 @@ const loadMiniSession = async () => {
       (session.status === "Running" || session.status === "Paused")
     ) {
       miniSession.value = session;
-
-      if (session.sessionType === "Focus") {
-        lastFocusTaskId = session.taskId ?? null;
-      }
 
       calculateMiniRemaining(session);
     } else {

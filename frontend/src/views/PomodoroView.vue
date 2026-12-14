@@ -28,6 +28,7 @@ interface PomodoroSession {
   pausedAt?: string | null;
   totalPausedSeconds: number;
   status: SessionStatus;
+  continuationTaskId?: number | null;
 }
 
 interface TimerSettings {
@@ -240,13 +241,19 @@ const startLocalTimer = () => {
   }, 1000);
 };
 
-const createSession = async (sessionType: SessionType) => {
+const createSession = async (
+  sessionType: SessionType,
+  continuationTaskId?: number | null,
+) => {
   const payload: { sessionType: SessionType; taskId?: number } = {
     sessionType,
   };
 
-  if (sessionType === "Focus" && selectedTaskId.value !== null) {
-    payload.taskId = selectedTaskId.value;
+  const taskId = continuationTaskId === undefined
+    ? selectedTaskId.value
+    : continuationTaskId;
+  if (sessionType === "Focus" && taskId !== null) {
+    payload.taskId = taskId;
   }
 
   const response = await api.post("/pomodoro/sessions/start", payload);
@@ -258,15 +265,16 @@ const createSession = async (sessionType: SessionType) => {
   selectedMode.value = sessionType;
 
   if (sessionType === "Focus") {
-    const taskId = session.taskId ?? selectedTaskId.value;
+    const linkedTaskId = session.taskId ?? taskId;
+    selectedTaskId.value = session.taskId ?? null;
     const taskName =
-      taskId === null
+      linkedTaskId === null
         ? null
-        : (tasks.value.find((task) => task.id === taskId)?.title ?? null);
+        : (tasks.value.find((task) => task.id === linkedTaskId)?.title ?? null);
 
     window.dispatchEvent(
       new CustomEvent("pomodoro-task-linked", {
-        detail: { taskId, taskName },
+        detail: { taskId: linkedTaskId, taskName },
       }),
     );
   }
@@ -296,15 +304,19 @@ const startSession = async () => {
   }
 };
 
-const startNextSession = async (nextType: SessionType) => {
+const startNextSession = async (
+  nextType: SessionType,
+  continuationTaskId?: number | null,
+) => {
   activeSession.value = null;
   remainingSeconds.value = 0;
-  await createSession(nextType);
+  await createSession(nextType, continuationTaskId);
 };
 
 const processCompletedSession = async (
   session: PomodoroSession,
   nextBreakType?: SessionType | null,
+  continuationTaskId?: number | null,
 ) => {
   if (session.sessionType === "Focus") {
     cycleFocusCount.value += 1;
@@ -332,7 +344,14 @@ const processCompletedSession = async (
       detail: session.sessionType,
     }),
   );
-  await startNextSession(nextType);
+  await startNextSession(
+    nextType,
+    session.sessionType === "Focus"
+      ? null
+      : continuationTaskId !== undefined
+        ? continuationTaskId
+        : session.continuationTaskId,
+  );
 };
 
 const loadInitialData = async () => {
@@ -371,7 +390,11 @@ const loadInitialData = async () => {
 
     if (active?.status === "Completed") {
       // Backend may complete an expired session while /active is being loaded.
-      await processCompletedSession(active, activeData.nextBreakType);
+      await processCompletedSession(
+        active,
+        activeData.nextBreakType,
+        activeData.continuationTaskId,
+      );
     } else if (
       active &&
       (active.status === "Running" || active.status === "Paused")
@@ -379,6 +402,8 @@ const loadInitialData = async () => {
       activeSession.value = active;
       if (active.sessionType === "Focus") {
         selectedTaskId.value = active.taskId ?? null;
+      } else {
+        selectedTaskId.value = active.continuationTaskId ?? null;
       }
       calculateRemainingTime(active);
       if (active.status === "Running") startLocalTimer();
@@ -465,7 +490,11 @@ const completeSession = async () => {
     if (!completed)
       throw new Error("The server did not return the completed session.");
 
-    await processCompletedSession(completed, response.data.nextBreakType);
+    await processCompletedSession(
+      completed,
+      response.data.nextBreakType,
+      response.data.continuationTaskId,
+    );
     successMessage.value =
       completed.sessionType === "Focus"
         ? "Focus completed! Your next break has started automatically."
@@ -699,7 +728,9 @@ onUnmounted(() => {
         <p class="task-caption">
           {{
             activeSession
-              ? `Working on: ${selectedTaskName}`
+              ? activeSession.sessionType === 'Focus'
+                ? `Working on: ${selectedTaskName}`
+                : 'Break session'
               : `Selected task: ${selectedTaskName}`
           }}
         </p>

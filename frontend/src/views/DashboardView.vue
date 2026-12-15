@@ -19,7 +19,6 @@ interface StatisticsData {
     period?: string;
     date?: string;
     label?: string;
-    focusSessions?: number;
     focusMinutes?: number;
     completedTasks?: number;
   }>;
@@ -30,18 +29,26 @@ const errorMessage = ref('');
 
 const dashboard = ref<DashboardData>({});
 const weeklyStatistics = ref<StatisticsData>({});
+
 const today = new Date();
-const todayDateTime = [
-  today.getFullYear(),
-  String(today.getMonth() + 1).padStart(2, '0'),
-  String(today.getDate()).padStart(2, '0'),
-].join('-');
-const todayDateLabel = today.toLocaleDateString('id-ID', {
+const todayDateParts = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+}).formatToParts(today);
+const todayDateValues = Object.fromEntries(
+  todayDateParts.map((part) => [part.type, part.value]),
+);
+const todayDateTime =
+  `${todayDateValues.year}-${todayDateValues.month}-${todayDateValues.day}`;
+const todayDateLabel = new Intl.DateTimeFormat('id-ID', {
+  timeZone: 'Asia/Jakarta',
   weekday: 'long',
   day: 'numeric',
   month: 'long',
   year: 'numeric',
-});
+}).format(today);
 
 const loadDashboard = async () => {
   try {
@@ -459,7 +466,7 @@ onMounted(loadDashboard);
 .activity-date,
 .activity-value {
   font-size: 10px;
-  color: var(--text-secondary);
+  color: var(--text-secondary, #99928a);
 }
 
 .activity-row > span:last-child {

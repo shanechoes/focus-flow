@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from "vue";
 import api from "../services/api";
+import { useMusicStore } from "../stores/music";
 
 import {
   prepareTimerSound,
@@ -29,6 +30,7 @@ interface PomodoroSession {
   totalPausedSeconds: number;
   status: SessionStatus;
   continuationTaskId?: number | null;
+  remainingSeconds?: number;
 }
 
 interface TimerSettings {
@@ -85,6 +87,7 @@ const settings = ref<TimerSettings>({
 const activeSession = ref<PomodoroSession | null>(null);
 const selectedTaskId = ref<number | null>(null);
 const selectedMode = ref<SessionType>("Focus");
+const musicStore = useMusicStore();
 
 const loading = ref(true);
 const actionLoading = ref(false);
@@ -108,6 +111,10 @@ const remainingSeconds = ref(0);
 const cycleFocusCount = ref(0);
 
 let timerInterval: ReturnType<typeof setInterval> | null = null;
+
+const syncMusicWithTimer = (running: boolean) => {
+  void musicStore.ensureMusicSelected(running);
+};
 
 const isRunning = computed(() => activeSession.value?.status === "Running");
 const isPaused = computed(() => activeSession.value?.status === "Paused");
@@ -164,7 +171,11 @@ const getListData = (data: any): any[] => {
 
 const getSessionFromResponse = (data: any): PomodoroSession | null => {
   const session = data?.session ?? data;
-  return session && typeof session === "object" && session.id ? session : null;
+  if (!session || typeof session !== "object" || !session.id) return null;
+
+  return typeof data?.remainingSeconds === "number"
+    ? { ...session, remainingSeconds: data.remainingSeconds }
+    : session;
 };
 
 const updateCycleProgress = (history: PomodoroSession[]) => {
@@ -202,6 +213,14 @@ const calculateRemainingTime = (session: PomodoroSession) => {
   const planned = session.plannedDurationSeconds;
 
   if (session.status === "Paused") {
+    if (
+      typeof session.remainingSeconds === "number" &&
+      Number.isFinite(session.remainingSeconds)
+    ) {
+      remainingSeconds.value = Math.max(0, session.remainingSeconds);
+      return;
+    }
+
     remainingSeconds.value = Math.max(
       0,
       planned - (session.actualDurationSeconds ?? 0),
@@ -280,6 +299,7 @@ const createSession = async (
   }
 
   calculateRemainingTime(session);
+  syncMusicWithTimer(session.status === "Running");
   startLocalTimer();
   return session;
 };
@@ -406,7 +426,12 @@ const loadInitialData = async () => {
         selectedTaskId.value = active.continuationTaskId ?? null;
       }
       calculateRemainingTime(active);
-      if (active.status === "Running") startLocalTimer();
+      if (active.status === "Running") {
+        syncMusicWithTimer(true);
+        startLocalTimer();
+      } else {
+        syncMusicWithTimer(false);
+      }
     } else {
       activeSession.value = null;
       remainingSeconds.value = 0;
@@ -437,6 +462,7 @@ const pauseSession = async () => {
       throw new Error("The server did not return the paused session.");
     activeSession.value = session;
     calculateRemainingTime(session);
+    syncMusicWithTimer(false);
   } catch (error: any) {
     errorMessage.value =
       error.response?.data?.message ??
@@ -461,6 +487,7 @@ const resumeSession = async () => {
       throw new Error("The server did not return the resumed session.");
     activeSession.value = session;
     calculateRemainingTime(session);
+    syncMusicWithTimer(true);
     startLocalTimer();
   } catch (error: any) {
     errorMessage.value =
@@ -538,6 +565,7 @@ const interruptSession = async () => {
     activeSession.value = null;
     remainingSeconds.value = 0;
     selectedMode.value = "Focus";
+    syncMusicWithTimer(false);
     successMessage.value = "Session interrupted. No next session was started.";
     await loadHistory();
   } catch (error: any) {
@@ -602,6 +630,8 @@ const selectPreset = async (presetName: PresetName) => {
         preset?.sessionsBeforeLongBreak ??
         settings.value.sessionsBeforeLongBreak,
     };
+
+    await musicStore.syncMusicForFocusDuration(settings.value.focusDuration);
 
     successMessage.value = `${presetName} preset selected.`;
   } catch (error: any) {
@@ -894,7 +924,7 @@ onUnmounted(() => {
 .progress-track {
   width: 85%;
   height: 7px;
-  background: var(--bg-muted);
+  background: var(--border-color);
   border-radius: 20px;
   margin-top: 28px;
   overflow: hidden;

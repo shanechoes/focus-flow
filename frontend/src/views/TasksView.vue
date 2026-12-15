@@ -1281,7 +1281,7 @@ onUnmounted(() => {
   border-radius: 9px;
   padding: 11px 15px;
   background: var(--accent-color);
-  color: var(--bg-card);
+  color: #fff;
   font-size: 11px;
   cursor: pointer;
 }
@@ -1415,8 +1415,8 @@ onUnmounted(() => {
 
 .task-card:hover,
 .task-card:focus-visible {
-  border-color: #d7b4ad;
-  box-shadow: 0 4px 14px rgba(87, 82, 76, 0.08);
+  border-color: var(--accent-color);
+  box-shadow: 0 4px 14px var(--bg-accent);
   outline: none;
 }
 
@@ -1455,18 +1455,18 @@ onUnmounted(() => {
 }
 
 .status-badge.pending {
-  color: #8a641e;
-  background: #fbf3df;
+  color: var(--accent-color);
+  background: var(--bg-accent);
 }
 
 .status-badge.in-progress {
-  color: #6e5a92;
-  background: #f1edf8;
+  color: var(--accent-hover);
+  background: var(--bg-accent);
 }
 
 .status-badge.completed {
-  color: #4f7655;
-  background: #edf5ec;
+  color: var(--text-secondary);
+  background: var(--bg-soft);
 }
 
 .priority-badge.high {
@@ -1509,7 +1509,7 @@ onUnmounted(() => {
 
 .focus-time-error {
   margin-bottom: 12px;
-  color: #b75d51;
+  color: var(--accent-color);
   font-size: 11px;
 }
 
@@ -1539,8 +1539,8 @@ onUnmounted(() => {
 }
 
 .progress-button {
-  background: #f1edf8;
-  color: #6e5a92;
+  background: var(--bg-accent);
+  color: var(--accent-hover);
 }
 
 .restore-button {
@@ -1576,7 +1576,7 @@ onUnmounted(() => {
 
 .empty-state p {
   font-size: 11px;
-  color: var(--text-secondary, #aaa39a);
+  color: var(--text-secondary);
 }
 
 .error-state {
@@ -1613,7 +1613,8 @@ onUnmounted(() => {
   height: 24px;
   place-items: center;
   border-radius: 50%;
-  background: #f9e4df;
+  background: var(--bg-card);
+  color: var(--accent-color);
   font-weight: 700;
 }
 
@@ -1634,11 +1635,12 @@ onUnmounted(() => {
 
 .error-copy .error-help {
   margin-top: 4px;
-  color: #96746f;
+  color: var(--text-muted);
 }
 
 .error-state button:hover:not(:disabled) {
-  background: #9d584e;
+  background: var(--accent-hover);
+  color: #fff;
 }
 
 /* MODAL */
@@ -1646,7 +1648,7 @@ onUnmounted(() => {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(45, 39, 35, 0.35);
+  background: rgba(20, 18, 16, 0.55);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -1661,7 +1663,7 @@ onUnmounted(() => {
   padding: 25px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 15px 50px rgba(20, 18, 16, 0.16);
 }
 
 .task-detail-modal {
@@ -1675,15 +1677,15 @@ onUnmounted(() => {
   max-height: 300px;
   object-fit: contain;
   border-radius: 10px;
-  background: #f7f3ef;
+  background: var(--bg-soft);
 }
 
 .detail-image-placeholder,
 .detail-image-message {
   padding: 28px 14px;
   border-radius: 10px;
-  background: #f7f3ef;
-  color: #77736d;
+  background: var(--bg-soft);
+  color: var(--text-muted);
   text-align: center;
   font-size: 11px;
 }
@@ -1694,14 +1696,14 @@ onUnmounted(() => {
   border: 0;
   border-radius: 7px;
   padding: 8px 11px;
-  background: #f1edf8;
-  color: #6e5a92;
+  background: var(--bg-accent);
+  color: var(--accent-color);
   cursor: pointer;
 }
 
 .detail-description {
   margin: 17px 0;
-  color: #57524c;
+  color: var(--text-secondary);
   font-size: 12px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -1718,17 +1720,17 @@ onUnmounted(() => {
   min-width: 0;
   padding: 11px;
   border-radius: 8px;
-  background: #fdfcfb;
+  background: var(--bg-soft);
 }
 
 .detail-fields dt {
   margin-bottom: 5px;
-  color: #817a72;
+  color: var(--text-muted);
   font-size: 10px;
 }
 
 .detail-fields dd {
-  color: #57524c;
+  color: var(--text-main);
   font-size: 11px;
   overflow-wrap: anywhere;
 }
@@ -1807,16 +1809,16 @@ onUnmounted(() => {
   align-items: center;
   gap: 9px;
   padding: 10px;
-  border: 1px solid #eee8e2;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: #fdfcfb;
+  background: var(--bg-soft);
   cursor: pointer;
 }
 
 .supervisor-option input {
   width: auto;
   margin: 0;
-  accent-color: #ad665b;
+  accent-color: var(--accent-color);
 }
 
 .supervisor-option span {
@@ -1825,19 +1827,19 @@ onUnmounted(() => {
 }
 
 .supervisor-option strong {
-  color: #57524c;
+  color: var(--text-main);
   font-size: 11px;
 }
 
 .supervisor-option small,
 .supervisor-state {
-  color: #817a72;
+  color: var(--text-muted);
   font-size: 10px;
   overflow-wrap: anywhere;
 }
 
 .supervisor-state.error {
-  color: #b75d51;
+  color: var(--accent-color);
 }
 
 .form-error {

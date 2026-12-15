@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import { AxiosError } from "axios";
 import api from "../services/api";
 import { useMusicStore } from "../stores/music";
+import { useMotivationStore } from "../stores/motivation";
 import GlobalMusicPlayer from "../components/GlobalMusicPlayer.vue";
 import { useAuthStore } from "../stores/auth";
 
@@ -31,11 +32,13 @@ interface PomodoroSession {
   totalPausedSeconds: number;
   status: SessionStatus;
   continuationTaskId?: number | null;
+  remainingSeconds?: number;
 }
 
 const route = useRoute();
 
 const musicStore = useMusicStore();
+const motivationStore = useMotivationStore();
 
 const currentMusic = computed(() => musicStore.currentMusic);
 
@@ -102,25 +105,24 @@ const loadAppTheme = async () => {
   }
 };
 
-const loadTodayMotivation = async () => {
-  try {
-    const response = await api.get("/motivations/today");
-    const motivation = response.data?.motivation;
-
-    if (motivation?.quote) {
-      dailyMotivation.value = {
-        quote: motivation.quote,
-        author: motivation.author || "FocusFlow",
-      };
-    }
-  } catch (error) {
-    console.error("Failed to load daily motivation:", error);
-  }
-};
-
 const isTimerPage = computed(() => {
   return route.path === "/dashboard/timer";
 });
+
+const getJakartaDate = () => {
+  const dateParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const values = Object.fromEntries(
+    dateParts.map((part) => [part.type, part.value]),
+  );
+
+  return `${values.year}-${values.month}-${values.day}`;
+};
 
 // MINI TIMER
 const miniSession = ref<PomodoroSession | null>(null);
@@ -144,12 +146,17 @@ const completionToast = ref("");
 
 let miniInterval: ReturnType<typeof setInterval> | null = null;
 let completionToastTimeout: ReturnType<typeof setTimeout> | null = null;
+let motivationDateCheckInterval: ReturnType<typeof setInterval> | null = null;
 let isCheckingSession = false;
 let isTransitioning = false;
 
 const miniIsRunning = computed(() => miniSession.value?.status === "Running");
 
 const miniIsPaused = computed(() => miniSession.value?.status === "Paused");
+
+const syncMiniMusicWithTimer = (running: boolean) => {
+  void musicStore.ensureMusicSelected(running);
+};
 
 const miniTaskId = computed(() =>
   miniSession.value?.sessionType === "Focus"
@@ -303,6 +310,14 @@ const calculateMiniRemaining = (session: PomodoroSession) => {
   const planned = session.plannedDurationSeconds;
 
   if (session.status === "Paused") {
+    if (
+      typeof session.remainingSeconds === "number" &&
+      Number.isFinite(session.remainingSeconds)
+    ) {
+      miniRemainingSeconds.value = Math.max(0, session.remainingSeconds);
+      return;
+    }
+
     miniRemainingSeconds.value = Math.max(
       0,
       planned - (session.actualDurationSeconds ?? 0),
@@ -327,8 +342,11 @@ const stopMiniPolling = () => {
 
 const getSessionFromResponse = (data: any): PomodoroSession | null => {
   const session = data?.session ?? data;
+  if (!session || typeof session !== "object" || !session.id) return null;
 
-  return session && typeof session === "object" && session.id ? session : null;
+  return typeof data?.remainingSeconds === "number"
+    ? { ...session, remainingSeconds: data.remainingSeconds }
+    : session;
 };
 
 // Memulai sesi berikutnya setelah sesi sebelumnya selesai
@@ -371,6 +389,7 @@ const startNextMiniSession = async (
 
     miniSession.value = nextSession;
     calculateMiniRemaining(nextSession);
+    syncMiniMusicWithTimer(nextSession.status === "Running");
 
     // Bel berbunyi setelah sesi baru berhasil dimulai
     void playTimerTransitionSound();
@@ -411,6 +430,7 @@ const loadMiniSession = async () => {
       (session.status === "Running" || session.status === "Paused")
     ) {
       miniSession.value = session;
+      syncMiniMusicWithTimer(session.status === "Running");
 
       calculateMiniRemaining(session);
     } else {
@@ -468,6 +488,11 @@ const loadMiniSettings = async () => {
       shortBreakDuration: data.shortBreakDuration ?? 5,
       longBreakDuration: data.longBreakDuration ?? 15,
     };
+
+    await musicStore.syncMusicForFocusDuration(
+      miniSettings.value.focusDuration,
+      miniSession.value?.status === "Running",
+    );
   } catch (error) {
     console.error("Mini settings loading error:", error);
   }
@@ -505,10 +530,16 @@ onMounted(async () => {
     handlePomodoroSessionCompleted,
   );
   void loadSidebarProfilePhoto();
-  void loadTodayMotivation();
 
   applyTheme("Light");
   await loadAppTheme();
+
+  void motivationStore.loadDailyMotivation();
+  motivationDateCheckInterval = setInterval(() => {
+    if (motivationStore.dailyMotivation?.date !== getJakartaDate()) {
+      void motivationStore.loadDailyMotivation();
+    }
+  }, 60_000);
 
   window.addEventListener("pointerdown", unlockTimerSound);
   window.addEventListener("keydown", unlockTimerSound);
@@ -723,8 +754,17 @@ onUnmounted(() => {
       <section class="motivation-card">
         <div class="card-icon">✦</div>
         <p class="card-label">DAILY MOTIVATION</p>
-        <h3>{{ dailyMotivation.quote }}</h3>
-        <p class="quote-author">— {{ dailyMotivation.author }}</p>
+        <h3>
+          {{
+            motivationStore.dailyMotivation?.motivation.quote ||
+            "Small steps every day lead to big results."
+          }}
+        </h3>
+        <p class="quote-author">
+          — {{
+            motivationStore.dailyMotivation?.motivation.author || "FocusFlow"
+          }}
+        </p>
       </section>
 
       <!-- Kartu Musik -->
@@ -1032,6 +1072,23 @@ a {
   margin-top: 15px;
 }
 
+.motivation-status {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 18px;
+}
+
+.motivation-retry {
+  margin-top: 12px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 11px;
+}
+
 .album-art {
   height: 145px;
   margin: 20px 0 15px;
@@ -1143,11 +1200,7 @@ a {
 /* RESPONSIVE */
 @media (max-width: 1200px) {
   .app-layout {
-    grid-template-columns: 190px minmax(250px, 1fr) 280px;
-  }
-
-  .app-layout:not(.timer-page) .right-panel {
-    display: none;
+    grid-template-columns: 190px minmax(250px, 1fr) 280px 230px;
   }
 
   .app-layout.timer-page {
@@ -1164,7 +1217,8 @@ a {
 }
 
 @media (max-width: 850px) {
-  .app-layout {
+  .app-layout,
+  .app-layout.timer-page {
     grid-template-columns: 75px minmax(0, 1fr);
   }
 
@@ -1223,8 +1277,8 @@ a {
     padding: 15px;
   }
 
-  .app-layout.timer-page .motivation-card,
-  .app-layout.timer-page .music-card {
+  .motivation-card,
+  .global-music-card {
     margin-bottom: 0;
     min-width: 0;
   }

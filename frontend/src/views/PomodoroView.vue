@@ -113,7 +113,9 @@ const cycleFocusCount = ref(0);
 let timerInterval: ReturnType<typeof setInterval> | null = null;
 
 const syncMusicWithTimer = (running: boolean) => {
-  void musicStore.ensureMusicSelected(running);
+  if (musicStore.syncWithTimer && musicStore.currentMusic) {
+    musicStore.setPlayingStatus(running);
+  }
 };
 
 const isRunning = computed(() => activeSession.value?.status === "Running");
@@ -631,7 +633,10 @@ const selectPreset = async (presetName: PresetName) => {
         settings.value.sessionsBeforeLongBreak,
     };
 
-    await musicStore.syncMusicForFocusDuration(settings.value.focusDuration);
+    await musicStore.startRandomYouTubeMusic(
+      settings.value.focusDuration,
+      false,
+    );
 
     successMessage.value = `${presetName} preset selected.`;
   } catch (error: any) {

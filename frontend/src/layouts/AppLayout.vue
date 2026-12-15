@@ -155,7 +155,9 @@ const miniIsRunning = computed(() => miniSession.value?.status === "Running");
 const miniIsPaused = computed(() => miniSession.value?.status === "Paused");
 
 const syncMiniMusicWithTimer = (running: boolean) => {
-  void musicStore.ensureMusicSelected(running);
+  if (musicStore.syncWithTimer && musicStore.currentMusic) {
+    musicStore.setPlayingStatus(running);
+  }
 };
 
 const miniTaskId = computed(() =>
@@ -489,10 +491,6 @@ const loadMiniSettings = async () => {
       longBreakDuration: data.longBreakDuration ?? 15,
     };
 
-    await musicStore.syncMusicForFocusDuration(
-      miniSettings.value.focusDuration,
-      miniSession.value?.status === "Running",
-    );
   } catch (error) {
     console.error("Mini settings loading error:", error);
   }

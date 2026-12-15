@@ -169,12 +169,11 @@ const savePomodoroSettings = async () => {
       sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
     });
 
-    const savedSettings =
-      response.data.settings ?? response.data;
-    const focusDuration =
-      savedSettings.focusDuration ?? settings.focusDuration;
-
-    await musicStore.syncMusicForFocusDuration(focusDuration);
+    const savedSettings = response.data.settings ?? response.data;
+    await musicStore.startRandomYouTubeMusic(
+      savedSettings.focusDuration ?? settings.focusDuration,
+      false,
+    );
 
     successMessage.value = "Pomodoro settings saved successfully.";
   } catch (error: any) {

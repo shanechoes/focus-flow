@@ -196,8 +196,6 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
       playerVars: {
         autoplay: 1,
         controls: 1,
-        loop: 1,
-        playlist: videoId,
         rel: 0,
         playsinline: 1,
       },
@@ -232,9 +230,8 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
             musicStore.setPlayingStatus(false);
             stopProgressInterval();
           } else if (event.data === YT.PlayerState.ENDED) {
-            // Pastikan video kembali ke awal dan diputar lagi.
-            event.target.seekTo(0, true);
-            event.target.playVideo();
+            musicStore.setPlayingStatus(false);
+            stopProgressInterval();
           }
         },
 
@@ -433,6 +430,15 @@ onBeforeUnmount(() => {
       <span v-if="currentMusic" class="playing-indicator">
         {{ musicStore.isPlaying ? "PLAYING" : "PAUSED" }}
       </span>
+
+      <button
+        class="sync-toggle"
+        type="button"
+        :aria-pressed="musicStore.syncWithTimer"
+        @click="musicStore.setSyncWithTimer(!musicStore.syncWithTimer)"
+      >
+        Timer sync: {{ musicStore.syncWithTimer ? "On" : "Off" }}
+      </button>
     </div>
 
     <div v-if="!currentMusic" class="empty-player">
@@ -565,6 +571,17 @@ onBeforeUnmount(() => {
 .music-heading h3 {
   margin: 0;
   font-size: 16px;
+}
+
+.sync-toggle {
+  padding: 6px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--bg-soft);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .playing-indicator {

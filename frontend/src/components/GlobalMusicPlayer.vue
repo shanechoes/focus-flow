@@ -197,6 +197,8 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
       playerVars: {
         autoplay: 1,
         controls: 1,
+        loop: 1,
+        playlist: videoId,
         rel: 0,
         playsinline: 1,
       },
@@ -231,8 +233,15 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
             musicStore.setPlayingStatus(false);
             stopProgressInterval();
           } else if (event.data === YT.PlayerState.ENDED) {
-            musicStore.setPlayingStatus(false);
-            stopProgressInterval();
+            if (!isLiveStream.value) {
+              musicStore.updateProgress(0, duration.value);
+              event.target.seekTo(0, true);
+              event.target.playVideo();
+              musicStore.setPlayingStatus(true);
+            } else {
+              musicStore.setPlayingStatus(false);
+              stopProgressInterval();
+            }
           }
         },
 

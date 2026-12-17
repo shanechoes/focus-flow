@@ -550,6 +550,10 @@ onMounted(async () => {
 
 onUnmounted(() => {
   isLayoutMounted = false;
+  if (motivationDateCheckInterval) {
+    clearInterval(motivationDateCheckInterval);
+    motivationDateCheckInterval = null;
+  }
   window.removeEventListener("profile-photo-updated", loadSidebarProfilePhoto);
   window.removeEventListener("pomodoro-task-linked", handlePomodoroTaskLinked);
   window.removeEventListener(

@@ -25,6 +25,11 @@ export class MotivationsService {
     quote: string;
     author: string | null;
   } | null = null;
+  private inFlightDate = '';
+  private inFlightRequest: Promise<{
+    date: string;
+    motivation: { id: number; quote: string; author: string | null };
+  }> | null = null;
 
   async getTodayMotivation() {
     // Mengambil tanggal berdasarkan zona waktu Indonesia
@@ -55,23 +60,41 @@ export class MotivationsService {
       };
     }
 
+    if (this.inFlightDate === today && this.inFlightRequest) {
+      return this.inFlightRequest;
+    }
+
+    const request = this.loadMotivationForDate(today, dayNumber);
+    this.inFlightDate = today;
+    this.inFlightRequest = request;
+
+    try {
+      return await request;
+    } finally {
+      if (this.inFlightRequest === request) {
+        this.inFlightDate = '';
+        this.inFlightRequest = null;
+      }
+    }
+  }
+
+  private async loadMotivationForDate(today: string, dayNumber: number) {
     let motivation: {
       id: number;
       quote: string;
       author: string | null;
     };
 
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10000);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 7000);
 
+    try {
       const response = await fetch('https://zenquotes.io/api/quotes', {
         signal: controller.signal,
         headers: {
           Accept: 'application/json',
         },
       });
-      clearTimeout(timeout);
 
       if (!response.ok) {
         throw new Error(`ZenQuotes returned HTTP ${response.status}`);
@@ -101,6 +124,8 @@ export class MotivationsService {
         quote: selected.quote,
         author: selected.author,
       };
+    } finally {
+      clearTimeout(timeout);
     }
 
     this.cachedDate = today;

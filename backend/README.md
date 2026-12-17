@@ -66,6 +66,10 @@ SMTP_SECURE=false
 `SMTP_FROM` is optional and defaults to `SMTP_USER`. Use the SMTP host, port,
 credentials, and TLS setting provided by your email provider.
 
+## API documentation
+
+After starting the backend, open Swagger UI at http://localhost:3000/api/docs. The OpenAPI JSON is available at http://localhost:3000/api/docs-json. For protected endpoints, use **Authorize** and enter the JWT access token returned by the login endpoint.
+
 ## Compile and run the project
 
 ```bash
@@ -165,3 +169,4 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+

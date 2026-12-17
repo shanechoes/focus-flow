@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   Controller,
   Get,
@@ -39,6 +40,7 @@ interface AuthenticatedRequest {
   };
 }
 
+@ApiTags('users')
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
@@ -49,6 +51,7 @@ export class UsersController {
   }
 
   @Get('team-members')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPERVISOR)
   async getTeamMembers() {
@@ -56,12 +59,14 @@ export class UsersController {
   }
 
   @Get('supervisors')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   async getSupervisors() {
     return this.usersService.findSupervisors();
   }
 
   @Get('admin/users')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   async listUsers() {
@@ -69,6 +74,7 @@ export class UsersController {
   }
 
   @Get('admin/users/:id/photo')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   async getUserProfilePhoto(
@@ -82,6 +88,7 @@ export class UsersController {
   }
 
   @Patch('admin/users/:id/role')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   async updateUserRole(
@@ -102,12 +109,14 @@ export class UsersController {
   }
 
   @Get('profile')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   async getProfile(@Req() req: AuthenticatedRequest) {
     return this.usersService.getProfile(req.user.userId);
   }
 
   @Patch('profile')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   async updateProfile(
     @Req() req: AuthenticatedRequest,
@@ -121,6 +130,7 @@ export class UsersController {
   }
 
   @Patch('profile/password')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   async updatePassword(
     @Req() req: AuthenticatedRequest,
@@ -135,6 +145,7 @@ export class UsersController {
 
   // Upload atau ganti foto profil
   @Post('profile/photo')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(
     FileInterceptor('file', {
@@ -208,6 +219,7 @@ export class UsersController {
 
   // Mengambil file foto profil
   @Get('profile/photo')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   async getProfilePhoto(
     @Req() req: AuthenticatedRequest,
@@ -224,3 +236,4 @@ export class UsersController {
     );
   }
 }
+

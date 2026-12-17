@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   Controller,
   Get,
@@ -37,6 +38,8 @@ interface AuthenticatedRequest {
   };
 }
 
+@ApiTags('tasks')
+@ApiBearerAuth()
 @Controller('tasks')
 @UseGuards(JwtAuthGuard)
 export class TasksController {
@@ -218,3 +221,4 @@ export class TasksController {
     );
   }
 }
+

@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   Controller,
   Get,
@@ -34,6 +35,8 @@ interface AuthenticatedRequest extends Request {
   };
 }
 
+@ApiTags('music')
+@ApiBearerAuth()
 @Controller('music')
 @UseGuards(JwtAuthGuard)
 export class MusicController {
@@ -137,3 +140,4 @@ export class MusicController {
     return new StreamableFile(createReadStream(result.filePath));
   }
 }
+

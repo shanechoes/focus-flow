@@ -1,3 +1,4 @@
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   Controller,
   Get,
@@ -19,6 +20,8 @@ import { GetSessionsQueryDto } from './dto/get-sessions-query.dto';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
+@ApiTags('pomodoro')
+@ApiBearerAuth()
 @Controller('pomodoro')
 @UseGuards(JwtAuthGuard)
 export class PomodoroController {
@@ -126,3 +129,4 @@ export class PomodoroController {
     );
   }
 }
+

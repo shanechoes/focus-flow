@@ -1030,12 +1030,12 @@ onMounted(() => {
 }
 
 .light-preview {
-  background: #f7f5f1;
+  background: #faf9f6;
 }
 
 .light-preview span:first-child {
   width: 20%;
-  background: #e9dfd6;
+  background: #faf6f2;
 }
 
 .light-preview span:nth-child(2) {
@@ -1045,26 +1045,26 @@ onMounted(() => {
 
 .light-preview span:last-child {
   flex: 1;
-  background: #f1e3dc;
+  background: #fff0ed;
 }
 
 .dark-preview {
-  background: #282936;
+  background: #20212b;
 }
 
 .dark-preview span:first-child {
   width: 20%;
-  background: #3c3e50;
+  background: #30313e;
 }
 
 .dark-preview span:nth-child(2) {
   width: 45%;
-  background: #444658;
+  background: #292a36;
 }
 
 .dark-preview span:last-child {
   flex: 1;
-  background: #55576a;
+  background: #40313a;
 }
 
 .message,

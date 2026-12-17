@@ -1281,7 +1281,7 @@ onUnmounted(() => {
   border-radius: 9px;
   padding: 11px 15px;
   background: var(--accent-color);
-  color: #fff;
+  color: var(--accent-contrast);
   font-size: 11px;
   cursor: pointer;
 }
@@ -1640,7 +1640,7 @@ onUnmounted(() => {
 
 .error-state button:hover:not(:disabled) {
   background: var(--accent-hover);
-  color: #fff;
+  color: var(--accent-contrast);
 }
 
 /* MODAL */
@@ -1663,7 +1663,7 @@ onUnmounted(() => {
   padding: 25px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 15px 50px rgba(20, 18, 16, 0.16);
+  box-shadow: 0 15px 50px var(--shadow-color);
 }
 
 .task-detail-modal {

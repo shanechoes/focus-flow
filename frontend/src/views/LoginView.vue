@@ -182,7 +182,7 @@ async function handleLogin() {
   border: 1px solid var(--border-color);
   border-radius: 22px;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(90, 70, 55, 0.08);
+  box-shadow: 0 20px 60px var(--shadow-color);
 }
 
 .brand-icon {
@@ -193,7 +193,7 @@ async function handleLogin() {
   align-items: center;
   justify-content: center;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
   font-size: 22px;
   font-weight: 700;
 }
@@ -270,7 +270,7 @@ async function handleLogin() {
 
 .form-group input:focus {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px rgba(223, 155, 141, 0.13);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 14%, transparent);
 }
 
 .form-group input::placeholder {
@@ -304,7 +304,7 @@ async function handleLogin() {
   border: none;
   border-radius: 10px;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
   font-size: 13px;
   font-weight: 700;
   display: flex;

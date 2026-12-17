@@ -395,7 +395,6 @@ const startNextMiniSession = async (
 
     // Bel berbunyi setelah sesi baru berhasil dimulai
     void playTimerTransitionSound();
-
   } catch (error) {
     console.error("Mini timer transition error:", error);
     miniError.value = true;
@@ -490,7 +489,6 @@ const loadMiniSettings = async () => {
       shortBreakDuration: data.shortBreakDuration ?? 5,
       longBreakDuration: data.longBreakDuration ?? 15,
     };
-
   } catch (error) {
     console.error("Mini settings loading error:", error);
   }
@@ -672,6 +670,70 @@ onUnmounted(() => {
       </div>
     </aside>
 
+    <nav class="mobile-nav" aria-label="Main navigation">
+      <RouterLink
+        v-if="authStore.user?.role === 'Member'"
+        to="/dashboard"
+        class="mobile-nav-item"
+        exact-active-class="router-link-active"
+        ><span>⌂</span><small>Home</small></RouterLink
+      >
+      <RouterLink
+        v-else-if="authStore.user?.role === 'Supervisor'"
+        to="/dashboard/team-tasks"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+        ><span>☷</span><small>Tasks</small></RouterLink
+      >
+      <RouterLink
+        v-else
+        to="/dashboard/users"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+        ><span>◉</span><small>Home</small></RouterLink
+      >
+      <RouterLink
+        v-if="authStore.user?.role === 'Member'"
+        to="/dashboard/tasks"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+        ><span>☷</span><small>Tasks</small></RouterLink
+      >
+      <RouterLink
+        v-if="authStore.user?.role !== 'Admin'"
+        to="/dashboard/timer"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+        ><span>◷</span><small>Timer</small></RouterLink
+      >
+      <RouterLink
+        to="/dashboard/music"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+        ><span>♫</span><small>Music</small></RouterLink
+      >
+      <RouterLink
+        to="/dashboard/settings"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+        ><span>⚙</span><small>Settings</small></RouterLink
+      >
+      <RouterLink
+        to="/dashboard/profile"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+      >
+        <img
+          v-if="sidebarProfilePhotoUrl"
+          class="mobile-profile-avatar"
+          :src="sidebarProfilePhotoUrl"
+          alt=""
+        />
+        <span v-else>◎</span>
+        <small>Profile</small>
+      </RouterLink>
+    </nav>
+
     <main class="workspace">
       <RouterView />
     </main>
@@ -759,7 +821,8 @@ onUnmounted(() => {
           }}
         </h3>
         <p class="quote-author">
-          — {{
+          —
+          {{
             motivationStore.dailyMotivation?.motivation.author || "FocusFlow"
           }}
         </p>
@@ -779,6 +842,10 @@ onUnmounted(() => {
   background: var(--bg-main);
   color: var(--text-main);
   font-family: "Inter", sans-serif;
+}
+
+.mobile-nav {
+  display: none;
 }
 
 /* HALAMAN TIMER: TANPA PANEL TIMER KEDUA */
@@ -901,7 +968,7 @@ a {
   border-radius: 12px;
   background: var(--bg-card);
   color: var(--text-main);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 8px 24px var(--shadow-color);
   font-size: 12px;
 }
 
@@ -927,12 +994,12 @@ a {
 .status-dot {
   width: 8px;
   height: 8px;
-  background: #a5c9a5;
+  background: var(--success-color);
   border-radius: 50%;
 }
 
 .status-dot.paused {
-  background: #e9b76f;
+  background: var(--warning-color);
 }
 
 .status-dot.inactive {
@@ -1004,14 +1071,14 @@ a {
   display: grid;
   place-items: center;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
   border-radius: 50%;
   font-size: 16px;
 }
 
 .timer-button.secondary {
   background: var(--bg-soft);
-  color: var(--text-color);
+  color: var(--text-main);
 }
 
 .timer-preset {
@@ -1190,166 +1257,169 @@ a {
   height: 35px;
   border-radius: 50%;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
   display: grid;
   place-items: center;
 }
 
 /* RESPONSIVE */
-@media (max-width: 1200px) {
+@media (min-width: 1025px) and (max-width: 1200px) {
   .app-layout {
     grid-template-columns: 190px minmax(250px, 1fr) 280px 230px;
   }
-
   .app-layout.timer-page {
     grid-template-columns: 190px minmax(250px, 1fr) 230px;
   }
-
   .app-layout.admin-workspace {
-    grid-template-columns: 190px minmax(250px, 1fr);
+    grid-template-columns: 190px minmax(250px, 1fr) 230px;
   }
+}
 
-  .app-layout.timer-page .pomodoro-panel {
+@media (min-width: 601px) and (max-width: 1024px) {
+  .app-layout,
+  .app-layout.timer-page,
+  .app-layout.admin-workspace {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+  .sidebar {
+    padding: 22px 12px;
+  }
+  .workspace {
+    grid-column: 2;
+    padding: 26px 22px;
+  }
+  .pomodoro-panel {
+    grid-column: 2;
+    padding: 24px;
+  }
+  .strawberry-mascot {
+    margin-top: 18px;
+  }
+  .timer-preset {
+    margin-top: 22px;
+  }
+  .right-panel {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+    padding: 16px 22px 24px;
+  }
+  .right-panel:has(.global-music-card) {
+    min-width: 0;
+  }
+  .motivation-card {
+    margin: 0;
+  }
+  .global-music-card {
+    min-width: 0;
+  }
+  .app-layout.admin-workspace .right-panel {
     display: none;
   }
 }
 
-@media (max-width: 850px) {
+@media (max-width: 850px) and (min-width: 601px) {
   .app-layout,
-  .app-layout.timer-page {
-    grid-template-columns: 75px minmax(0, 1fr);
+  .app-layout.timer-page,
+  .app-layout.admin-workspace {
+    grid-template-columns: 72px minmax(0, 1fr);
   }
-
   .sidebar {
-    padding: 25px 10px;
+    padding: 20px 8px;
   }
-
   .brand {
     justify-content: center;
   }
-
   .brand > div:last-child,
   .nav-label {
     display: none;
   }
-
   .nav-item {
     justify-content: center;
-    padding: 14px 5px;
+    padding: 13px 5px;
     font-size: 0;
   }
-
   .nav-item span {
     font-size: 20px;
   }
-
-  .pomodoro-panel {
-    display: none;
-  }
-
-  .workspace {
-    padding: 25px 18px;
-  }
-
-  .completion-toast {
-    top: 12px;
-    right: 12px;
-    left: 12px;
-    max-width: none;
-  }
-
-  /* Motivasi dan musik tetap terlihat di halaman Timer */
-  .app-layout.timer-page {
-    grid-template-columns: 75px minmax(0, 1fr);
-  }
-
-  .app-layout.admin-workspace {
-    grid-template-columns: 75px minmax(0, 1fr);
-  }
-
-  .app-layout.timer-page .right-panel {
-    grid-column: 2;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    padding: 15px;
-  }
-
-  .motivation-card,
-  .global-music-card {
-    margin-bottom: 0;
-    min-width: 0;
+  .right-panel {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 600px) {
   .app-layout,
-  .app-layout.timer-page {
-    display: flex;
-    flex-direction: column;
+  .app-layout.timer-page,
+  .app-layout.admin-workspace {
+    display: block;
+    min-height: 100vh;
+    padding-bottom: calc(148px + env(safe-area-inset-bottom));
   }
-
   .sidebar {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    width: 100%;
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 8px 10px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-color);
-    white-space: nowrap;
-  }
-
-  .brand {
     display: none;
   }
-
-  .nav-section {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .nav-label {
-    display: none;
-  }
-
-  .nav-item {
-    flex: 0 0 auto;
-    justify-content: center;
-    gap: 6px;
-    margin: 0;
-    padding: 9px 10px;
-    font-size: 11px;
-  }
-
-  .nav-item span {
-    font-size: 16px;
-  }
-
-  .sidebar-bottom {
-    display: flex;
-    flex: 0 0 auto;
-    gap: 4px;
-    margin-top: 0;
-  }
-
   .workspace {
-    flex: 1;
     min-width: 0;
-    padding: 20px 14px;
+    padding: 22px 16px 28px;
   }
-
-  .app-layout .right-panel,
-  .app-layout.timer-page .right-panel {
+  .pomodoro-panel {
     display: none;
+  }
+  .right-panel {
+    display: contents;
+  }
+  .motivation-card {
+    display: none;
+  }
+  .mobile-nav {
+    position: fixed;
+    z-index: 1100;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    justify-content: space-around;
+    padding: 7px 5px calc(7px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-color);
+    background: var(--bg-card);
+  }
+  .mobile-nav-item {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    border-radius: 10px;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+  .mobile-nav-item span {
+    font-size: 19px;
+    line-height: 1;
+  }
+  .mobile-profile-avatar {
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .mobile-nav-item small {
+    font-size: 9px;
+  }
+  .mobile-nav-item.router-link-active {
+    background: var(--bg-accent);
+    color: var(--accent-hover);
+  }
+  .completion-toast {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+    max-width: none;
   }
 }
 </style>

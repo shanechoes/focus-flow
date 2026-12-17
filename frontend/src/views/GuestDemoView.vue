@@ -365,7 +365,7 @@ onMounted(() => {
 }
 
 .sign-in {
-  color: #a96559;
+  color: var(--accent-color);
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
@@ -386,7 +386,7 @@ onMounted(() => {
 }
 
 .eyebrow {
-  color: #a96559;
+  color: var(--accent-color);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -416,7 +416,7 @@ h1 {
 }
 
 .task-count strong {
-  color: #a96559;
+  color: var(--accent-color);
   font-size: 19px;
 }
 
@@ -430,8 +430,8 @@ h1 {
   margin: 20px 0;
   padding: 12px 14px;
   border-radius: 9px;
-  background: #fbf3df;
-  color: #775a23;
+  background: var(--warning-bg);
+  color: var(--warning-color);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -518,19 +518,19 @@ button:disabled {
 .primary-button {
   display: inline-flex;
   justify-content: center;
-  background: #ad665b;
-  color: white;
+  background: var(--accent-color);
+  color: var(--accent-contrast);
   white-space: nowrap;
 }
 
 .secondary-button {
-  background: #f1edf8;
-  color: #6e5a92;
+  background: var(--info-bg);
+  color: var(--info-color);
 }
 
 .delete-button {
-  background: #fff0ed;
-  color: #a85e54;
+  background: var(--danger-bg);
+  color: var(--danger-color);
 }
 
 .list-heading {
@@ -565,15 +565,15 @@ button:disabled {
   height: 22px;
   flex: 0 0 22px;
   padding: 0;
-  border: 1px solid #d7d0c8;
+  border: 1px solid var(--border-color);
   border-radius: 50%;
   background: transparent;
-  color: #4f7655;
+  color: var(--success-color);
 }
 
 .completed .status-button {
-  border-color: #8ab08e;
-  background: #edf5ec;
+  border-color: var(--success-color);
+  background: var(--success-bg);
 }
 
 .task-info {
@@ -608,15 +608,15 @@ button:disabled {
 }
 
 .priority.high {
-  color: #a44f47;
+  color: var(--danger-color);
 }
 
 .priority.medium {
-  color: #8a641e;
+  color: var(--warning-color);
 }
 
 .priority.low {
-  color: #4f7655;
+  color: var(--success-color);
 }
 
 .empty-state {
@@ -654,15 +654,15 @@ button:disabled {
 
 .message.error {
   margin: 12px 0;
-  background: #fff0ed;
-  color: #a44f47;
+  background: var(--danger-bg);
+  color: var(--danger-color);
 }
 
 .text-button {
   margin-left: 7px;
   padding: 0;
   background: transparent;
-  color: #a44f47;
+  color: var(--danger-color);
   text-decoration: underline;
 }
 

@@ -292,9 +292,9 @@ onUnmounted(() => {
   border: 1px solid var(--border-color);
   border-radius: 18px;
   background:
-    radial-gradient(circle at 90% 15%, rgba(234, 180, 160, 0.19), transparent 30%),
+    radial-gradient(circle at 90% 15%, color-mix(in srgb, var(--accent-color) 19%, transparent), transparent 30%),
     var(--bg-card);
-  box-shadow: 0 8px 26px rgba(75, 58, 48, 0.04);
+  box-shadow: 0 8px 26px var(--shadow-color);
 }
 
 .eyebrow {
@@ -363,7 +363,7 @@ onUnmounted(() => {
   border: 1px solid var(--border-color);
   border-radius: 13px;
   background: var(--bg-card);
-  box-shadow: 0 5px 16px rgba(75, 58, 48, 0.035);
+  box-shadow: 0 5px 16px var(--shadow-color);
 }
 
 .summary-icon {
@@ -377,18 +377,18 @@ onUnmounted(() => {
 }
 
 .member-icon {
-  background: #fdf1e5;
-  color: #ae784e;
+  background: var(--role-member-bg);
+  color: var(--role-member-color);
 }
 
 .supervisor-icon {
-  background: #f1edf8;
-  color: #79669d;
+  background: var(--info-bg);
+  color: var(--role-supervisor-color);
 }
 
 .admin-icon {
-  background: #edf5ec;
-  color: #5a805f;
+  background: var(--success-bg);
+  color: var(--role-admin-color);
 }
 
 .summary-card > div:last-child {
@@ -464,8 +464,8 @@ onUnmounted(() => {
 
 .user-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(173, 102, 91, 0.32);
-  box-shadow: 0 8px 22px rgba(75, 58, 48, 0.07);
+  border-color: color-mix(in srgb, var(--accent-color) 32%, transparent);
+  box-shadow: 0 8px 22px var(--shadow-color);
 }
 
 .user-card-header,
@@ -511,18 +511,18 @@ onUnmounted(() => {
 }
 
 .avatar-member {
-  background: #fdf1e5;
-  color: #ae784e;
+  background: var(--role-member-bg);
+  color: var(--role-member-color);
 }
 
 .avatar-supervisor {
-  background: #f1edf8;
-  color: #79669d;
+  background: var(--info-bg);
+  color: var(--role-supervisor-color);
 }
 
 .avatar-admin {
-  background: #edf5ec;
-  color: #5a805f;
+  background: var(--success-bg);
+  color: var(--role-admin-color);
 }
 
 .user-info {
@@ -557,18 +557,18 @@ onUnmounted(() => {
 }
 
 .role-member {
-  background: #fdf1e5;
-  color: #9d6943;
+  background: var(--role-member-bg);
+  color: var(--role-member-color);
 }
 
 .role-supervisor {
-  background: #f1edf8;
-  color: #6e5a92;
+  background: var(--info-bg);
+  color: var(--info-color);
 }
 
 .role-admin {
-  background: #edf5ec;
-  color: #4f7655;
+  background: var(--success-bg);
+  color: var(--success-color);
 }
 
 .user-card-footer {
@@ -591,7 +591,7 @@ onUnmounted(() => {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #93aa87;
+  background: var(--success-color);
 }
 
 .role-control {
@@ -697,15 +697,15 @@ onUnmounted(() => {
 }
 
 .message.error {
-  border-color: #f1d2cc;
-  background: #fff5f2;
-  color: #a44f47;
+  border-color: var(--danger-color);
+  background: var(--danger-bg);
+  color: var(--danger-color);
 }
 
 .message.success {
-  border-color: #d7e8d5;
-  background: #f1f8ef;
-  color: #4f7655;
+  border-color: var(--success-color);
+  background: var(--success-bg);
+  color: var(--success-color);
 }
 
 @media (max-width: 700px) {

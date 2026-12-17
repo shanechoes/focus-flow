@@ -521,7 +521,7 @@ onUnmounted(releaseProfilePhotoUrl);
   border: 1px solid var(--border-color);
   border-radius: 14px;
   padding: 28px;
-  box-shadow: 0 2px 8px rgba(45, 35, 25, 0.04);
+  box-shadow: 0 2px 8px var(--shadow-color);
 }
 
 .profile-tabs {
@@ -639,7 +639,7 @@ onUnmounted(releaseProfilePhotoUrl);
 
 .profile-edit-form input:focus {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px rgba(173, 102, 91, 0.14);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 14%, transparent);
 }
 
 .profile-edit-actions {
@@ -703,11 +703,11 @@ onUnmounted(releaseProfilePhotoUrl);
 }
 
 .error-message {
-  color: #b94d4d;
+  color: var(--danger-color);
 }
 
 .success-message {
-  color: #478363;
+  color: var(--success-color);
 }
 
 .profile-content h2 {
@@ -757,7 +757,7 @@ onUnmounted(releaseProfilePhotoUrl);
 
 .password-section input:focus {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px rgba(173, 102, 91, 0.14);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 14%, transparent);
 }
 
 .password-submit {

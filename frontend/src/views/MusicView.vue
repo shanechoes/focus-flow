@@ -356,7 +356,7 @@ onMounted(loadMyMusic);
   border-radius: 9px;
   padding: 11px 15px;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
   font-size: 11px;
   cursor: pointer;
 }
@@ -466,7 +466,7 @@ onMounted(loadMyMusic);
   font-size: 10px;
   cursor: pointer;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
   flex-shrink: 0;
 }
 
@@ -481,7 +481,7 @@ onMounted(loadMyMusic);
   border-radius: 9px;
   padding: 11px 15px;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
   font-size: 11px;
   cursor: pointer;
   white-space: nowrap;
@@ -571,7 +571,7 @@ onMounted(loadMyMusic);
   border: none;
   border-radius: 8px;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;

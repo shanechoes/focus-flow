@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
-import api from '../services/api';
+import { ref, onMounted } from "vue";
+import api from "../services/api";
+import { useMotivationStore } from "../stores/motivation";
 
 interface DashboardData {
   tasks?: {
@@ -25,50 +26,49 @@ interface StatisticsData {
 }
 
 const loading = ref(true);
-const errorMessage = ref('');
+const errorMessage = ref("");
+const motivationStore = useMotivationStore();
 
 const dashboard = ref<DashboardData>({});
 const weeklyStatistics = ref<StatisticsData>({});
 
 const today = new Date();
-const todayDateParts = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Jakarta',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
+const todayDateParts = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Jakarta",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
 }).formatToParts(today);
 const todayDateValues = Object.fromEntries(
   todayDateParts.map((part) => [part.type, part.value]),
 );
-const todayDateTime =
-  `${todayDateValues.year}-${todayDateValues.month}-${todayDateValues.day}`;
-const todayDateLabel = new Intl.DateTimeFormat('id-ID', {
-  timeZone: 'Asia/Jakarta',
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
+const todayDateTime = `${todayDateValues.year}-${todayDateValues.month}-${todayDateValues.day}`;
+const todayDateLabel = new Intl.DateTimeFormat("id-ID", {
+  timeZone: "Asia/Jakarta",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
 }).format(today);
 
 const loadDashboard = async () => {
   try {
     loading.value = true;
-    errorMessage.value = '';
+    errorMessage.value = "";
 
     const [dashboardResponse, statisticsResponse] = await Promise.all([
-      api.get('/dashboard'),
-      api.get('/dashboard/statistics', {
-        params: { period: 'daily' },
+      api.get("/dashboard"),
+      api.get("/dashboard/statistics", {
+        params: { period: "daily" },
       }),
     ]);
 
     dashboard.value = dashboardResponse.data;
     weeklyStatistics.value = statisticsResponse.data;
   } catch (error: any) {
-    console.error('Dashboard error:', error);
+    console.error("Dashboard error:", error);
     errorMessage.value =
-      error.response?.data?.message ||
-      'Gagal mengambil data Dashboard.';
+      error.response?.data?.message || "Gagal mengambil data Dashboard.";
   } finally {
     loading.value = false;
   }
@@ -99,25 +99,25 @@ const parseActivityDate = (value?: string) => {
 const formatActivityDate = (value?: string) => {
   const date = parseActivityDate(value);
 
-  if (!date) return 'Tanggal tidak tersedia';
+  if (!date) return "Tanggal tidak tersedia";
 
-  return date.toLocaleDateString('id-ID', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
+  return date.toLocaleDateString("id-ID", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
   });
 };
 
 const formatFullActivityDate = (value?: string) => {
   const date = parseActivityDate(value);
 
-  if (!date) return 'Tanggal tidak tersedia';
+  if (!date) return "Tanggal tidak tersedia";
 
-  return date.toLocaleDateString('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
+  return date.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
   });
 };
 
@@ -130,22 +130,16 @@ onMounted(loadDashboard);
       <div>
         <p class="eyebrow">YOUR PRODUCTIVITY SPACE</p>
         <h1>Dashboard</h1>
-        <p class="subtitle">
-          Track your progress and keep moving forward.
-        </p>
+        <p class="subtitle">Track your progress and keep moving forward.</p>
         <time class="today-date" :datetime="todayDateTime">
           {{ todayDateLabel }}
         </time>
       </div>
 
-      <button class="refresh-button" @click="loadDashboard">
-        ↻ Refresh
-      </button>
+      <button class="refresh-button" @click="loadDashboard">↻ Refresh</button>
     </header>
 
-    <div v-if="loading" class="message">
-      Loading your dashboard...
-    </div>
+    <div v-if="loading" class="message">Loading your dashboard...</div>
 
     <div v-else-if="errorMessage" class="error-message">
       {{ errorMessage }}
@@ -161,6 +155,22 @@ onMounted(loadDashboard);
           <span>Small progress is still progress.</span>
         </div>
         <div class="welcome-decoration">🍅</div>
+      </section>
+
+      <section class="dashboard-motivation" aria-label="Daily Motivation">
+        <p>DAILY MOTIVATION</p>
+        <blockquote>
+          {{
+            motivationStore.dailyMotivation?.motivation.quote ||
+            "Small steps every day lead to big results."
+          }}
+        </blockquote>
+        <span
+          >—
+          {{
+            motivationStore.dailyMotivation?.motivation.author || "FocusFlow"
+          }}</span
+        >
       </section>
 
       <section class="section">
@@ -211,10 +221,7 @@ onMounted(loadDashboard);
           <span class="period-label">LAST 7 DAYS</span>
         </div>
 
-        <div
-          v-if="!weeklyStatistics.data?.length"
-          class="empty-chart"
-        >
+        <div v-if="!weeklyStatistics.data?.length" class="empty-chart">
           No activity data available yet.
         </div>
 
@@ -236,14 +243,16 @@ onMounted(loadDashboard);
                 class="activity-bar"
                 :style="{
                   width: `${Math.min(
-                    (item.focusMinutes ?? 0) / Math.max(
-                      1,
-                      ...weeklyStatistics.data!.map(
-                        (entry) => entry.focusMinutes ?? 0
-                      )
-                    ) * 100,
-                    100
-                  )}%`
+                    ((item.focusMinutes ?? 0) /
+                      Math.max(
+                        1,
+                        ...weeklyStatistics.data!.map(
+                          (entry) => entry.focusMinutes ?? 0,
+                        ),
+                      )) *
+                      100,
+                    100,
+                  )}%`,
                 }"
               ></div>
             </div>
@@ -262,6 +271,35 @@ onMounted(loadDashboard);
 .dashboard {
   width: 100%;
   color: var(--text-main);
+}
+
+.dashboard-motivation {
+  display: none;
+  margin: 18px 0 24px;
+  padding: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+
+.dashboard-motivation > p {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.dashboard-motivation blockquote {
+  margin: 9px 0;
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.dashboard-motivation span {
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .dashboard-header {
@@ -466,7 +504,7 @@ onMounted(loadDashboard);
 .activity-date,
 .activity-value {
   font-size: 10px;
-  color: var(--text-secondary, #99928a);
+  color: var(--text-secondary);
 }
 
 .activity-row > span:last-child {
@@ -515,6 +553,9 @@ onMounted(loadDashboard);
 }
 
 @media (max-width: 600px) {
+  .dashboard-motivation {
+    display: block;
+  }
   .dashboard-header h1 {
     font-size: 23px;
   }

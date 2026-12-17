@@ -21,7 +21,6 @@ export interface PomodoroSession {
   pausedAt?: string | null;
   totalPausedSeconds: number;
   status: SessionStatus;
-  remainingSeconds?: number;
 }
 
 interface Task {
@@ -115,27 +114,15 @@ const getListData = (data: any): any[] => {
 const getSessionFromResponse = (data: any): PomodoroSession | null => {
   const session = data?.session ?? data;
 
-  if (!session || typeof session !== 'object' || !session.id) {
-    return null;
-  }
-
-  return typeof data?.remainingSeconds === 'number'
-    ? { ...session, remainingSeconds: data.remainingSeconds }
-    : session;
+  return session && typeof session === 'object' && session.id
+    ? session
+    : null;
 };
 
 const calculateRemainingTime = (session: PomodoroSession) => {
   const planned = session.plannedDurationSeconds;
 
   if (session.status === 'Paused') {
-    if (
-      typeof session.remainingSeconds === 'number' &&
-      Number.isFinite(session.remainingSeconds)
-    ) {
-      remainingSeconds.value = Math.max(0, session.remainingSeconds);
-      return;
-    }
-
     remainingSeconds.value = Math.max(
       0,
       planned - (session.actualDurationSeconds ?? 0)

@@ -10,7 +10,6 @@ describe('UsersService', () => {
   let service: UsersService;
   let userRepository: {
     count: jest.Mock;
-    find: jest.Mock;
     findOne: jest.Mock;
     save: jest.Mock;
     manager: { transaction: jest.Mock };
@@ -19,7 +18,6 @@ describe('UsersService', () => {
   beforeEach(async () => {
     userRepository = {
       count: jest.fn(),
-      find: jest.fn(),
       findOne: jest.fn(),
       save: jest.fn(),
       manager: { transaction: jest.fn() },
@@ -40,18 +38,6 @@ describe('UsersService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
-  });
-
-  it('includes the profile photo path in the admin user list', async () => {
-    userRepository.find.mockResolvedValue([]);
-
-    await service.listUsers();
-
-    expect(userRepository.find).toHaveBeenCalledWith(
-      expect.objectContaining({
-        select: expect.objectContaining({ profilePhoto: true }),
-      }),
-    );
   });
 
   it('updates the profile name and email', async () => {

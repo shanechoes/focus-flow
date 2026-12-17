@@ -3,9 +3,6 @@ import { computed, ref, onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import { AxiosError } from "axios";
 import api from "../services/api";
-import { useMusicStore } from "../stores/music";
-import { useMotivationStore } from "../stores/motivation";
-import GlobalMusicPlayer from "../components/GlobalMusicPlayer.vue";
 import { useAuthStore } from "../stores/auth";
 
 import {
@@ -17,11 +14,6 @@ type SessionType = "Focus" | "Short Break" | "Long Break";
 type SessionStatus = "Running" | "Paused" | "Completed" | "Interrupted";
 type Theme = "Light" | "Dark";
 
-interface DailyMotivation {
-  quote: string;
-  author: string;
-}
-
 interface PomodoroSession {
   id: number;
   taskId?: number | null;
@@ -31,23 +23,9 @@ interface PomodoroSession {
   startedAt: string;
   totalPausedSeconds: number;
   status: SessionStatus;
-  continuationTaskId?: number | null;
-  remainingSeconds?: number;
 }
 
 const route = useRoute();
-
-const musicStore = useMusicStore();
-const motivationStore = useMotivationStore();
-
-const currentMusic = computed(() => musicStore.currentMusic);
-
-const isMusicPlaying = computed(() => musicStore.isPlaying);
-
-const dailyMotivation = ref<DailyMotivation>({
-  quote: "Small steps every day lead to big results.",
-  author: "FocusFlow",
-});
 const authStore = useAuthStore();
 
 const sidebarProfilePhotoUrl = ref<string | null>(null);
@@ -78,7 +56,7 @@ const loadSidebarProfilePhoto = async () => {
       return;
     }
 
-    console.error("Failed to load sidebar profile photo:", error);
+    console.error("Gagal mengambil foto profil sidebar:", error);
   }
 };
 
@@ -100,7 +78,7 @@ const loadAppTheme = async () => {
 
     applyTheme(theme);
   } catch (error) {
-    console.error("Failed to load app theme:", error);
+    console.error("Gagal mengambil tema aplikasi:", error);
     applyTheme("Light");
   }
 };
@@ -108,21 +86,6 @@ const loadAppTheme = async () => {
 const isTimerPage = computed(() => {
   return route.path === "/dashboard/timer";
 });
-
-const getJakartaDate = () => {
-  const dateParts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-
-  const values = Object.fromEntries(
-    dateParts.map((part) => [part.type, part.value]),
-  );
-
-  return `${values.year}-${values.month}-${values.day}`;
-};
 
 // MINI TIMER
 const miniSession = ref<PomodoroSession | null>(null);
@@ -146,19 +109,13 @@ const completionToast = ref("");
 
 let miniInterval: ReturnType<typeof setInterval> | null = null;
 let completionToastTimeout: ReturnType<typeof setTimeout> | null = null;
-let motivationDateCheckInterval: ReturnType<typeof setInterval> | null = null;
 let isCheckingSession = false;
 let isTransitioning = false;
+let lastFocusTaskId: number | null = null;
 
 const miniIsRunning = computed(() => miniSession.value?.status === "Running");
 
 const miniIsPaused = computed(() => miniSession.value?.status === "Paused");
-
-const syncMiniMusicWithTimer = (running: boolean) => {
-  if (musicStore.syncWithTimer && musicStore.currentMusic) {
-    musicStore.setPlayingStatus(running);
-  }
-};
 
 const miniTaskId = computed(() =>
   miniSession.value?.sessionType === "Focus"
@@ -260,7 +217,9 @@ const handlePomodoroTaskLinked = (event: Event) => {
 
   miniSelectedTaskId.value = taskId;
   miniSelectedTaskName.value =
-    typeof taskName === "string" && taskName.trim() ? taskName : null;
+    typeof taskName === "string" && taskName.trim()
+      ? taskName
+      : null;
 };
 
 watch(
@@ -277,7 +236,10 @@ watch(
 
     if (taskId === null) return;
 
-    if (miniSelectedTaskId.value === taskId && miniSelectedTaskName.value) {
+    if (
+      miniSelectedTaskId.value === taskId &&
+      miniSelectedTaskName.value
+    ) {
       miniLinkedTaskName.value = miniSelectedTaskName.value;
       miniTaskLoading.value = false;
       return;
@@ -312,14 +274,6 @@ const calculateMiniRemaining = (session: PomodoroSession) => {
   const planned = session.plannedDurationSeconds;
 
   if (session.status === "Paused") {
-    if (
-      typeof session.remainingSeconds === "number" &&
-      Number.isFinite(session.remainingSeconds)
-    ) {
-      miniRemainingSeconds.value = Math.max(0, session.remainingSeconds);
-      return;
-    }
-
     miniRemainingSeconds.value = Math.max(
       0,
       planned - (session.actualDurationSeconds ?? 0),
@@ -344,11 +298,8 @@ const stopMiniPolling = () => {
 
 const getSessionFromResponse = (data: any): PomodoroSession | null => {
   const session = data?.session ?? data;
-  if (!session || typeof session !== "object" || !session.id) return null;
 
-  return typeof data?.remainingSeconds === "number"
-    ? { ...session, remainingSeconds: data.remainingSeconds }
-    : session;
+  return session && typeof session === "object" && session.id ? session : null;
 };
 
 // Memulai sesi berikutnya setelah sesi sebelumnya selesai
@@ -362,6 +313,10 @@ const startNextMiniSession = async (
   showCompletionToast(completed.sessionType);
 
   try {
+    if (completed.sessionType === "Focus") {
+      lastFocusTaskId = completed.taskId ?? null;
+    }
+
     const nextType: SessionType =
       completed.sessionType === "Focus"
         ? nextBreakType === "Long Break"
@@ -377,8 +332,8 @@ const startNextMiniSession = async (
     };
 
     // Menghubungkan Focus berikutnya dengan task sebelumnya
-    if (nextType === "Focus" && completed.continuationTaskId != null) {
-      payload.taskId = completed.continuationTaskId;
+    if (nextType === "Focus" && lastFocusTaskId !== null) {
+      payload.taskId = lastFocusTaskId;
     }
 
     const response = await api.post("/pomodoro/sessions/start", payload);
@@ -391,10 +346,14 @@ const startNextMiniSession = async (
 
     miniSession.value = nextSession;
     calculateMiniRemaining(nextSession);
-    syncMiniMusicWithTimer(nextSession.status === "Running");
 
     // Bel berbunyi setelah sesi baru berhasil dimulai
     void playTimerTransitionSound();
+
+    if (nextType === "Focus") {
+      lastFocusTaskId = nextSession.taskId ?? null;
+    }
+
   } catch (error) {
     console.error("Mini timer transition error:", error);
     miniError.value = true;
@@ -420,7 +379,6 @@ const loadMiniSession = async () => {
     const session = getSessionFromResponse(data);
 
     if (session?.status === "Completed") {
-      session.continuationTaskId = data.continuationTaskId ?? null;
       await startNextMiniSession(session, data.nextBreakType);
 
       return;
@@ -431,7 +389,10 @@ const loadMiniSession = async () => {
       (session.status === "Running" || session.status === "Paused")
     ) {
       miniSession.value = session;
-      syncMiniMusicWithTimer(session.status === "Running");
+
+      if (session.sessionType === "Focus") {
+        lastFocusTaskId = session.taskId ?? null;
+      }
 
       calculateMiniRemaining(session);
     } else {
@@ -530,13 +491,6 @@ onMounted(async () => {
   applyTheme("Light");
   await loadAppTheme();
 
-  void motivationStore.loadDailyMotivation();
-  motivationDateCheckInterval = setInterval(() => {
-    if (motivationStore.dailyMotivation?.date !== getJakartaDate()) {
-      void motivationStore.loadDailyMotivation();
-    }
-  }, 60_000);
-
   window.addEventListener("pointerdown", unlockTimerSound);
   window.addEventListener("keydown", unlockTimerSound);
 
@@ -551,7 +505,10 @@ onMounted(async () => {
 onUnmounted(() => {
   isLayoutMounted = false;
   window.removeEventListener("profile-photo-updated", loadSidebarProfilePhoto);
-  window.removeEventListener("pomodoro-task-linked", handlePomodoroTaskLinked);
+  window.removeEventListener(
+    "pomodoro-task-linked",
+    handlePomodoroTaskLinked,
+  );
   window.removeEventListener(
     "pomodoro-session-completed",
     handlePomodoroSessionCompleted,
@@ -569,13 +526,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div
-    class="app-layout"
-    :class="{
-      'timer-page': isTimerPage,
-      'admin-workspace': authStore.user?.role === 'Admin',
-    }"
-  >
+  <div class="app-layout" :class="{ 'timer-page': isTimerPage }">
     <div
       v-if="completionToast"
       class="completion-toast"
@@ -645,10 +596,10 @@ onUnmounted(() => {
           Timer
         </RouterLink>
 
-        <RouterLink to="/dashboard/music" class="nav-item">
+        <div class="nav-item">
           <span>♫</span>
           Music
-        </RouterLink>
+        </div>
       </div>
 
       <div class="sidebar-bottom">
@@ -670,78 +621,11 @@ onUnmounted(() => {
       </div>
     </aside>
 
-    <nav class="mobile-nav" aria-label="Main navigation">
-      <RouterLink
-        v-if="authStore.user?.role === 'Member'"
-        to="/dashboard"
-        class="mobile-nav-item"
-        exact-active-class="router-link-active"
-        ><span>⌂</span><small>Home</small></RouterLink
-      >
-      <RouterLink
-        v-else-if="authStore.user?.role === 'Supervisor'"
-        to="/dashboard/team-tasks"
-        class="mobile-nav-item"
-        active-class="router-link-active"
-        ><span>☷</span><small>Tasks</small></RouterLink
-      >
-      <RouterLink
-        v-else
-        to="/dashboard/users"
-        class="mobile-nav-item"
-        active-class="router-link-active"
-        ><span>◉</span><small>Home</small></RouterLink
-      >
-      <RouterLink
-        v-if="authStore.user?.role === 'Member'"
-        to="/dashboard/tasks"
-        class="mobile-nav-item"
-        active-class="router-link-active"
-        ><span>☷</span><small>Tasks</small></RouterLink
-      >
-      <RouterLink
-        v-if="authStore.user?.role !== 'Admin'"
-        to="/dashboard/timer"
-        class="mobile-nav-item"
-        active-class="router-link-active"
-        ><span>◷</span><small>Timer</small></RouterLink
-      >
-      <RouterLink
-        to="/dashboard/music"
-        class="mobile-nav-item"
-        active-class="router-link-active"
-        ><span>♫</span><small>Music</small></RouterLink
-      >
-      <RouterLink
-        to="/dashboard/settings"
-        class="mobile-nav-item"
-        active-class="router-link-active"
-        ><span>⚙</span><small>Settings</small></RouterLink
-      >
-      <RouterLink
-        to="/dashboard/profile"
-        class="mobile-nav-item"
-        active-class="router-link-active"
-      >
-        <img
-          v-if="sidebarProfilePhotoUrl"
-          class="mobile-profile-avatar"
-          :src="sidebarProfilePhotoUrl"
-          alt=""
-        />
-        <span v-else>◎</span>
-        <small>Profile</small>
-      </RouterLink>
-    </nav>
-
     <main class="workspace">
       <RouterView />
     </main>
 
-    <aside
-      v-if="!isTimerPage && authStore.user?.role !== 'Admin'"
-      class="pomodoro-panel"
-    >
+    <aside v-if="!isTimerPage" class="pomodoro-panel">
       <div class="panel-heading">
         <span>FOCUS TIMER</span>
 
@@ -814,22 +698,33 @@ onUnmounted(() => {
       <section class="motivation-card">
         <div class="card-icon">✦</div>
         <p class="card-label">DAILY MOTIVATION</p>
-        <h3>
-          {{
-            motivationStore.dailyMotivation?.motivation.quote ||
-            "Small steps every day lead to big results."
-          }}
-        </h3>
-        <p class="quote-author">
-          —
-          {{
-            motivationStore.dailyMotivation?.motivation.author || "FocusFlow"
-          }}
-        </p>
+        <h3>Small steps every day lead to big results.</h3>
+        <p class="quote-author">— FocusFlow</p>
       </section>
 
-      <!-- Kartu Musik -->
-      <GlobalMusicPlayer />
+      <section class="music-card">
+        <p class="card-label">NOW PLAYING</p>
+
+        <div class="album-art">♫</div>
+
+        <h3>Lofi Beats</h3>
+        <p class="music-artist">FocusFlow Playlist</p>
+
+        <div class="music-progress">
+          <div></div>
+        </div>
+
+        <div class="music-time">
+          <span>0:00</span>
+          <span>0:00</span>
+        </div>
+
+        <div class="music-controls">
+          <span>◀</span>
+          <span class="play-button">▶</span>
+          <span>▶</span>
+        </div>
+      </section>
     </aside>
   </div>
 </template>
@@ -844,16 +739,8 @@ onUnmounted(() => {
   font-family: "Inter", sans-serif;
 }
 
-.mobile-nav {
-  display: none;
-}
-
 /* HALAMAN TIMER: TANPA PANEL TIMER KEDUA */
 .app-layout.timer-page {
-  grid-template-columns: 220px minmax(280px, 1fr) 250px;
-}
-
-.app-layout.admin-workspace {
   grid-template-columns: 220px minmax(280px, 1fr) 250px;
 }
 
@@ -968,7 +855,7 @@ a {
   border-radius: 12px;
   background: var(--bg-card);
   color: var(--text-main);
-  box-shadow: 0 8px 24px var(--shadow-color);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   font-size: 12px;
 }
 
@@ -994,16 +881,16 @@ a {
 .status-dot {
   width: 8px;
   height: 8px;
-  background: var(--success-color);
+  background: #a5c9a5;
   border-radius: 50%;
 }
 
 .status-dot.paused {
-  background: var(--warning-color);
+  background: #e9b76f;
 }
 
 .status-dot.inactive {
-  background: var(--text-muted);
+  background: #ccc6bd;
 }
 
 .mini-timer-note {
@@ -1055,7 +942,7 @@ a {
 .timer-progress-fill {
   width: 65%;
   height: 100%;
-  background: var(--accent-color);
+  background: #e99b8b;
   border-radius: 10px;
 }
 
@@ -1070,15 +957,15 @@ a {
   height: 48px;
   display: grid;
   place-items: center;
-  background: var(--accent-color);
-  color: var(--accent-contrast);
+  background: #e99b8b;
+  color: white;
   border-radius: 50%;
   font-size: 16px;
 }
 
 .timer-button.secondary {
-  background: var(--bg-soft);
-  color: var(--text-main);
+  background: #f8eeea;
+  color: #c27f70;
 }
 
 .timer-preset {
@@ -1119,7 +1006,7 @@ a {
 }
 
 .card-icon {
-  color: var(--accent-color);
+  color: #e99b8b;
   font-size: 23px;
   margin-bottom: 15px;
 }
@@ -1137,23 +1024,6 @@ a {
   margin-top: 15px;
 }
 
-.motivation-status {
-  color: var(--text-muted);
-  font-size: 11px;
-  margin-top: 18px;
-}
-
-.motivation-retry {
-  margin-top: 12px;
-  padding: 6px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 7px;
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 11px;
-}
-
 .album-art {
   height: 145px;
   margin: 20px 0 15px;
@@ -1161,20 +1031,11 @@ a {
   background: var(--bg-soft);
   display: grid;
   place-items: center;
-  overflow: hidden;
   font-size: 45px;
   color: var(--accent-hover);
 }
 
-.album-art img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.now-playing-title {
-  line-height: 1.5;
-  overflow-wrap: anywhere;
+.music-card h3 {
   font-size: 14px;
 }
 
@@ -1182,43 +1043,6 @@ a {
   color: var(--text-muted);
   font-size: 10px;
   margin-top: 5px;
-  overflow-wrap: anywhere;
-}
-
-.music-source {
-  display: inline-block;
-  margin-top: 12px;
-  padding: 5px 9px;
-  border-radius: 6px;
-  background: var(--bg-accent);
-  color: var(--accent-color);
-  font-size: 9px;
-  font-weight: 600;
-}
-
-.music-status {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  margin-top: 18px;
-  color: var(--text-secondary);
-  font-size: 10px;
-}
-
-.status-indicator {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--text-muted);
-}
-
-.status-indicator.playing {
-  background: var(--accent-color);
-}
-
-.music-card h3 {
-  font-size: 14px;
 }
 
 .music-progress {
@@ -1231,7 +1055,7 @@ a {
 .music-progress div {
   width: 35%;
   height: 100%;
-  background: var(--accent-color);
+  background: #e99b8b;
   border-radius: 10px;
 }
 
@@ -1256,170 +1080,162 @@ a {
   width: 35px;
   height: 35px;
   border-radius: 50%;
-  background: var(--accent-color);
-  color: var(--accent-contrast);
+  background: #e99b8b;
+  color: white;
   display: grid;
   place-items: center;
 }
 
 /* RESPONSIVE */
-@media (min-width: 1025px) and (max-width: 1200px) {
+@media (max-width: 1200px) {
   .app-layout {
-    grid-template-columns: 190px minmax(250px, 1fr) 280px 230px;
+    grid-template-columns: 190px minmax(250px, 1fr) 280px;
   }
+
+  .app-layout:not(.timer-page) .right-panel {
+    display: none;
+  }
+
   .app-layout.timer-page {
     grid-template-columns: 190px minmax(250px, 1fr) 230px;
   }
-  .app-layout.admin-workspace {
-    grid-template-columns: 190px minmax(250px, 1fr) 230px;
-  }
-}
 
-@media (min-width: 601px) and (max-width: 1024px) {
-  .app-layout,
-  .app-layout.timer-page,
-  .app-layout.admin-workspace {
-    grid-template-columns: 190px minmax(0, 1fr);
-  }
-  .sidebar {
-    padding: 22px 12px;
-  }
-  .workspace {
-    grid-column: 2;
-    padding: 26px 22px;
-  }
-  .pomodoro-panel {
-    grid-column: 2;
-    padding: 24px;
-  }
-  .strawberry-mascot {
-    margin-top: 18px;
-  }
-  .timer-preset {
-    margin-top: 22px;
-  }
-  .right-panel {
-    grid-column: 2;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-    gap: 14px;
-    padding: 16px 22px 24px;
-  }
-  .right-panel:has(.global-music-card) {
-    min-width: 0;
-  }
-  .motivation-card {
-    margin: 0;
-  }
-  .global-music-card {
-    min-width: 0;
-  }
-  .app-layout.admin-workspace .right-panel {
+  .app-layout.timer-page .pomodoro-panel {
     display: none;
   }
 }
 
-@media (max-width: 850px) and (min-width: 601px) {
-  .app-layout,
-  .app-layout.timer-page,
-  .app-layout.admin-workspace {
-    grid-template-columns: 72px minmax(0, 1fr);
+@media (max-width: 850px) {
+  .app-layout {
+    grid-template-columns: 75px minmax(0, 1fr);
   }
+
   .sidebar {
-    padding: 20px 8px;
+    padding: 25px 10px;
   }
+
   .brand {
     justify-content: center;
   }
+
   .brand > div:last-child,
   .nav-label {
     display: none;
   }
+
   .nav-item {
     justify-content: center;
-    padding: 13px 5px;
+    padding: 14px 5px;
     font-size: 0;
   }
+
   .nav-item span {
     font-size: 20px;
   }
-  .right-panel {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 
-@media (max-width: 600px) {
-  .app-layout,
-  .app-layout.timer-page,
-  .app-layout.admin-workspace {
-    display: block;
-    min-height: 100vh;
-    padding-bottom: calc(148px + env(safe-area-inset-bottom));
-  }
-  .sidebar {
-    display: none;
-  }
-  .workspace {
-    min-width: 0;
-    padding: 22px 16px 28px;
-  }
   .pomodoro-panel {
     display: none;
   }
-  .right-panel {
-    display: contents;
+
+  .workspace {
+    padding: 25px 18px;
   }
-  .motivation-card {
-    display: none;
-  }
-  .mobile-nav {
-    position: fixed;
-    z-index: 1100;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    display: flex;
-    justify-content: space-around;
-    padding: 7px 5px calc(7px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--border-color);
-    background: var(--bg-card);
-  }
-  .mobile-nav-item {
-    display: flex;
-    min-width: 0;
-    flex: 1;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    padding: 4px 2px;
-    border-radius: 10px;
-    color: var(--text-secondary);
-    text-decoration: none;
-  }
-  .mobile-nav-item span {
-    font-size: 19px;
-    line-height: 1;
-  }
-  .mobile-profile-avatar {
-    width: 19px;
-    height: 19px;
-    border-radius: 50%;
-    object-fit: cover;
-  }
-  .mobile-nav-item small {
-    font-size: 9px;
-  }
-  .mobile-nav-item.router-link-active {
-    background: var(--bg-accent);
-    color: var(--accent-hover);
-  }
+
   .completion-toast {
     top: 12px;
     right: 12px;
     left: 12px;
     max-width: none;
+  }
+
+  /* Motivasi dan musik tetap terlihat di halaman Timer */
+  .app-layout.timer-page {
+    grid-template-columns: 75px minmax(0, 1fr);
+  }
+
+  .app-layout.timer-page .right-panel {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    padding: 15px;
+  }
+
+  .app-layout.timer-page .motivation-card,
+  .app-layout.timer-page .music-card {
+    margin-bottom: 0;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .app-layout,
+  .app-layout.timer-page {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border-color);
+    white-space: nowrap;
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .nav-section {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .nav-label {
+    display: none;
+  }
+
+  .nav-item {
+    flex: 0 0 auto;
+    justify-content: center;
+    gap: 6px;
+    margin: 0;
+    padding: 9px 10px;
+    font-size: 11px;
+  }
+
+  .nav-item span {
+    font-size: 16px;
+  }
+
+  .sidebar-bottom {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 4px;
+    margin-top: 0;
+  }
+
+  .workspace {
+    flex: 1;
+    min-width: 0;
+    padding: 20px 14px;
+  }
+
+  .app-layout .right-panel,
+  .app-layout.timer-page .right-panel {
+    display: none;
   }
 }
 </style>

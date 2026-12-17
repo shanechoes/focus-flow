@@ -3,30 +3,34 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-interface ZenQuote {
-  q: string;
-  a: string;
-  h: string;
-}
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
-const FALLBACK_MOTIVATIONS = [
-  { quote: 'Small steps every day lead to big results.', author: 'FocusFlow' },
-  { quote: 'The secret of getting ahead is getting started.', author: 'Mark Twain' },
-  { quote: 'Success is the sum of small efforts repeated day in and day out.', author: 'Robert Collier' },
-  { quote: 'Great things are done by a series of small things brought together.', author: 'Vincent van Gogh' },
-  { quote: 'Do not wait to be perfect. Start, improve, and keep moving.', author: 'FocusFlow' },
-];
+import { Motivation } from '../entities/motivation.entity';
 
 @Injectable()
 export class MotivationsService {
-  private cachedDate = '';
-  private cachedMotivation: {
-    id: number;
-    quote: string;
-    author: string | null;
-  } | null = null;
+  constructor(
+    @InjectRepository(Motivation)
+    private readonly motivationRepository: Repository<Motivation>,
+  ) {}
 
   async getTodayMotivation() {
+    const motivations = await this.motivationRepository.find({
+      where: {
+        isActive: true,
+      },
+      order: {
+        id: 'ASC',
+      },
+    });
+
+    if (motivations.length === 0) {
+      throw new NotFoundException(
+        'Belum ada motivasi yang tersedia.',
+      );
+    }
+
     // Mengambil tanggal berdasarkan zona waktu Indonesia
     const dateParts = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Jakarta',
@@ -48,67 +52,18 @@ export class MotivationsService {
       Date.UTC(year, month - 1, day) / 86400000,
     );
 
-    if (this.cachedDate === today && this.cachedMotivation) {
-      return {
-        date: today,
-        motivation: this.cachedMotivation,
-      };
-    }
+    // Menentukan motivasi berdasarkan tanggal
+    const index = dayNumber % motivations.length;
 
-    let motivation: {
-      id: number;
-      quote: string;
-      author: string | null;
-    };
-
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10000);
-
-      const response = await fetch('https://zenquotes.io/api/quotes', {
-        signal: controller.signal,
-        headers: {
-          Accept: 'application/json',
-        },
-      });
-      clearTimeout(timeout);
-
-      if (!response.ok) {
-        throw new Error(`ZenQuotes returned HTTP ${response.status}`);
-      }
-
-      const quotes = (await response.json()) as ZenQuote[];
-      const validQuotes = quotes.filter(
-        (quote) => typeof quote.q === 'string' && quote.q.trim().length > 0,
-      );
-
-      if (validQuotes.length === 0) {
-        throw new Error('ZenQuotes returned no valid quotes');
-      }
-
-      const selected = validQuotes[dayNumber % validQuotes.length];
-      motivation = {
-        id: dayNumber,
-        quote: selected.q.trim(),
-        author: selected.a?.trim() || 'ZenQuotes',
-      };
-    } catch (error) {
-      console.error('Gagal mengambil motivasi dari ZenQuotes:', error);
-      const selected =
-        FALLBACK_MOTIVATIONS[dayNumber % FALLBACK_MOTIVATIONS.length];
-      motivation = {
-        id: dayNumber,
-        quote: selected.quote,
-        author: selected.author,
-      };
-    }
-
-    this.cachedDate = today;
-    this.cachedMotivation = motivation;
+    const motivation = motivations[index];
 
     return {
       date: today,
-      motivation,
+      motivation: {
+        id: motivation.id,
+        quote: motivation.quote,
+        author: motivation.author,
+      },
     };
   }
 }

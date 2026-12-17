@@ -3,9 +3,7 @@ import {
   PrimaryGeneratedColumn,
   Column,
   ManyToOne,
-  ManyToMany,
   JoinColumn,
-  JoinTable,
   CreateDateColumn,
 } from 'typeorm';
 
@@ -39,9 +37,6 @@ export class Task {
 
   @Column({ type: 'text', nullable: true })
   description: string | null;
-
-  @Column({ name: 'image_path', type: 'varchar', length: 255, nullable: true })
-  imagePath: string | null;
 
   @Column({
     name: 'supervisor_email',
@@ -84,12 +79,4 @@ export class Task {
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL', onUpdate: 'CASCADE' })
   @JoinColumn({ name: 'supervisor_id' })
   supervisor: User | null;
-
-  @ManyToMany(() => User)
-  @JoinTable({
-    name: 'task_notification_supervisors',
-    joinColumn: { name: 'task_id', referencedColumnName: 'id' },
-    inverseJoinColumn: { name: 'supervisor_id', referencedColumnName: 'id' },
-  })
-  notificationSupervisors: User[];
 }

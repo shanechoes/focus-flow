@@ -46,14 +46,6 @@ export class UsersService {
     });
   }
 
-  async findSupervisors() {
-    return this.userRepository.find({
-      where: { role: UserRole.SUPERVISOR },
-      select: { id: true, name: true, email: true },
-      order: { name: 'ASC' },
-    });
-  }
-
   async listUsers() {
     return this.userRepository.find({
       select: {
@@ -61,7 +53,6 @@ export class UsersService {
         name: true,
         email: true,
         role: true,
-        profilePhoto: true,
         createdAt: true,
       },
       order: { name: 'ASC' },

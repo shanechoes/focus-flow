@@ -18,7 +18,6 @@ import AppLayout from "../layouts/AppLayout.vue";
 import TasksView from "../views/TasksView.vue";
 import PomodoroView from "../views/PomodoroView.vue";
 import SettingsView from "../views/SettingsView.vue";
-import MusicView from "../views/MusicView.vue";
 import ProfileView from "../views/ProfileView.vue";
 import AdminUsersView from "../views/AdminUsersView.vue";
 import SupervisorTasksView from "../views/SupervisorTasksView.vue";
@@ -90,11 +89,6 @@ const router = createRouter({
           meta: { allowedRoles: ["Member", "Supervisor"] },
         },
         {
-          path: "music",
-          name: "music",
-          component: MusicView,
-        },
-        {
           path: "settings",
           name: "settings",
           component: SettingsView,
@@ -144,14 +138,6 @@ router.beforeEach(async (to) => {
   }
 
   return true;
-});
-
-window.addEventListener("auth:unauthorized", () => {
-  useAuthStore().logout();
-
-  if (router.currentRoute.value.name !== "login") {
-    void router.replace({ name: "login" });
-  }
 });
 
 export default router;

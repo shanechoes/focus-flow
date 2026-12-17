@@ -390,12 +390,13 @@ const loadInitialData = async () => {
       ]);
 
     const settingData = settingsResponse.data.settings ?? settingsResponse.data;
+    const customSettings = settingData.customSettings ?? settingData;
     settings.value = {
       timerPreset: settingData.timerPreset ?? "Pomodoro",
-      focusDuration: settingData.focusDuration ?? 25,
-      shortBreakDuration: settingData.shortBreakDuration ?? 5,
-      longBreakDuration: settingData.longBreakDuration ?? 15,
-      sessionsBeforeLongBreak: settingData.sessionsBeforeLongBreak ?? 4,
+      focusDuration: customSettings.focusDuration ?? 25,
+      shortBreakDuration: customSettings.shortBreakDuration ?? 5,
+      longBreakDuration: customSettings.longBreakDuration ?? 15,
+      sessionsBeforeLongBreak: customSettings.sessionsBeforeLongBreak ?? 4,
     };
 
     const taskData = getListData(tasksResponse.data);
@@ -634,7 +635,7 @@ const selectPreset = async (presetName: PresetName) => {
     };
 
     await musicStore.startRandomYouTubeMusic(
-      settings.value.focusDuration,
+      preset?.focus ?? settings.value.focusDuration,
       false,
     );
 

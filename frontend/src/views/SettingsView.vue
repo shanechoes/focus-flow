@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import api from "../services/api";
-import { useMusicStore } from "../stores/music";
 
 import {
   setTimerSoundEnabled,
@@ -23,7 +22,6 @@ interface PomodoroSettings {
 
 const loading = ref(true);
 const savingPomodoro = ref(false);
-const musicStore = useMusicStore();
 const savingTheme = ref(false);
 
 const savingSound = ref(false);
@@ -50,6 +48,12 @@ const applyTheme = (selectedTheme: Theme) => {
 
 const pomodoroSettings = ref<PomodoroSettings>({
   timerPreset: "Pomodoro",
+  focusDuration: 25,
+  shortBreakDuration: 5,
+  longBreakDuration: 15,
+  sessionsBeforeLongBreak: 4,
+});
+const savedCustomSettings = ref<Omit<PomodoroSettings, "timerPreset">>({
   focusDuration: 25,
   shortBreakDuration: 5,
   longBreakDuration: 15,
@@ -93,12 +97,20 @@ const loadSettings = async () => {
     theme.value = themeResponse.data.theme;
     applyTheme(theme.value);
 
+    const loadedSettings = pomodoroResponse.data;
+    const customSettings = loadedSettings.customSettings ?? loadedSettings;
+    const timerPreset = loadedSettings.timerPreset as TimerPreset;
+    savedCustomSettings.value = {
+      focusDuration: customSettings.focusDuration,
+      shortBreakDuration: customSettings.shortBreakDuration,
+      longBreakDuration: customSettings.longBreakDuration,
+      sessionsBeforeLongBreak: customSettings.sessionsBeforeLongBreak,
+    };
     pomodoroSettings.value = {
-      timerPreset: pomodoroResponse.data.timerPreset,
-      focusDuration: pomodoroResponse.data.focusDuration,
-      shortBreakDuration: pomodoroResponse.data.shortBreakDuration,
-      longBreakDuration: pomodoroResponse.data.longBreakDuration,
-      sessionsBeforeLongBreak: pomodoroResponse.data.sessionsBeforeLongBreak,
+      timerPreset,
+      ...(timerPreset === "Custom"
+        ? savedCustomSettings.value
+        : presetConfigurations[timerPreset]),
     };
   } catch (error) {
     console.error("Failed to load settings:", error);
@@ -109,11 +121,23 @@ const loadSettings = async () => {
 };
 
 const selectPreset = (preset: TimerPreset) => {
+  if (pomodoroSettings.value.timerPreset === "Custom") {
+    savedCustomSettings.value = {
+      focusDuration: pomodoroSettings.value.focusDuration,
+      shortBreakDuration: pomodoroSettings.value.shortBreakDuration,
+      longBreakDuration: pomodoroSettings.value.longBreakDuration,
+      sessionsBeforeLongBreak: pomodoroSettings.value.sessionsBeforeLongBreak,
+    };
+  }
+
   pomodoroSettings.value.timerPreset = preset;
 
-  if (preset !== "Custom") {
-    Object.assign(pomodoroSettings.value, presetConfigurations[preset]);
-  }
+  Object.assign(
+    pomodoroSettings.value,
+    preset === "Custom"
+      ? savedCustomSettings.value
+      : presetConfigurations[preset],
+  );
 };
 
 const savePomodoroSettings = async () => {
@@ -161,19 +185,27 @@ const savePomodoroSettings = async () => {
   savingPomodoro.value = true;
 
   try {
-    const response = await api.patch("/pomodoro/settings", {
-      timerPreset: settings.timerPreset,
-      focusDuration: settings.focusDuration,
-      shortBreakDuration: settings.shortBreakDuration,
-      longBreakDuration: settings.longBreakDuration,
-      sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
-    });
+    const payload =
+      settings.timerPreset === "Custom"
+        ? {
+            timerPreset: settings.timerPreset,
+            focusDuration: settings.focusDuration,
+            shortBreakDuration: settings.shortBreakDuration,
+            longBreakDuration: settings.longBreakDuration,
+            sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
+          }
+        : { timerPreset: settings.timerPreset };
 
-    const savedSettings = response.data.settings ?? response.data;
-    await musicStore.startRandomYouTubeMusic(
-      savedSettings.focusDuration ?? settings.focusDuration,
-      false,
-    );
+    await api.patch("/pomodoro/settings", payload);
+
+    if (settings.timerPreset === "Custom") {
+      savedCustomSettings.value = {
+        focusDuration: settings.focusDuration,
+        shortBreakDuration: settings.shortBreakDuration,
+        longBreakDuration: settings.longBreakDuration,
+        sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
+      };
+    }
 
     successMessage.value = "Pomodoro settings saved successfully.";
   } catch (error: any) {
@@ -471,7 +503,10 @@ onMounted(() => {
                   pomodoroSettings.sessionsBeforeLongBreak - 1,
                 )
               "
-              :disabled="pomodoroSettings.sessionsBeforeLongBreak <= 1"
+              :disabled="
+                pomodoroSettings.timerPreset !== 'Custom' ||
+                pomodoroSettings.sessionsBeforeLongBreak <= 1
+              "
             >
               −
             </button>
@@ -488,7 +523,10 @@ onMounted(() => {
                   pomodoroSettings.sessionsBeforeLongBreak + 1,
                 )
               "
-              :disabled="pomodoroSettings.sessionsBeforeLongBreak >= 10"
+              :disabled="
+                pomodoroSettings.timerPreset !== 'Custom' ||
+                pomodoroSettings.sessionsBeforeLongBreak >= 10
+              "
             >
               +
             </button>

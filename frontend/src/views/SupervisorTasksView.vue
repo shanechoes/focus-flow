@@ -590,7 +590,7 @@ onUnmounted(() => {
 }
 
 .eyebrow {
-  color: #a96559;
+  color: var(--accent-color);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -602,7 +602,7 @@ h1 {
 }
 
 .subtitle {
-  color: #77736d;
+  color: var(--text-secondary);
   font-size: 12px;
   margin-top: 8px;
 }
@@ -610,8 +610,8 @@ h1 {
 .task-form-card,
 .task-card,
 .state {
-  background: white;
-  border: 1px solid #f0ece6;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
 }
 
@@ -622,7 +622,7 @@ h1 {
 
 .task-form-card h2,
 .task-section > h2 {
-  color: #57524c;
+  color: var(--text-main);
   font-size: 16px;
   margin-bottom: 17px;
 }
@@ -635,7 +635,7 @@ form {
 form label {
   display: grid;
   gap: 7px;
-  color: #57524c;
+  color: var(--text-main);
   font-size: 11px;
   font-weight: 600;
 }
@@ -644,11 +644,11 @@ input,
 textarea,
 select {
   width: 100%;
-  border: 1px solid #eee8e2;
+  border: 1px solid var(--border-color);
   border-radius: 8px;
   padding: 11px;
-  background: #fdfcfb;
-  color: #57524c;
+  background: var(--input-bg);
+  color: var(--text-main);
   font: inherit;
 }
 
@@ -683,18 +683,18 @@ button:disabled {
 }
 
 .primary-button {
-  background: #ad665b;
+  background: var(--accent-color);
   color: white;
 }
 
 .secondary-button {
-  background: #f1edf8;
-  color: #6e5a92;
+  background: var(--bg-soft);
+  color: var(--text-main);
 }
 
 .delete-button {
-  background: #fff0ed;
-  color: #a85e54;
+  background: var(--bg-accent);
+  color: var(--accent-hover);
 }
 
 .task-section {
@@ -714,8 +714,8 @@ button:disabled {
 
 .task-card:hover,
 .task-card:focus-visible {
-  border-color: #d7b4ad;
-  box-shadow: 0 4px 14px rgba(87, 82, 76, 0.08);
+  border-color: var(--accent-color);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
   outline: none;
 }
 
@@ -725,7 +725,7 @@ button:disabled {
   max-height: 220px;
   object-fit: contain;
   border-radius: 9px;
-  background: #f7f3ef;
+  background: var(--bg-soft);
 }
 
 .task-main {
@@ -740,7 +740,7 @@ button:disabled {
 }
 
 .task-heading h3 {
-  color: #57524c;
+  color: var(--text-main);
   font-size: 13px;
 }
 
@@ -769,7 +769,7 @@ button:disabled {
 .description,
 .started-at,
 .deadline {
-  color: #77736d;
+  color: var(--text-secondary);
   font-size: 11px;
   margin-top: 8px;
   overflow-wrap: anywhere;
@@ -793,9 +793,9 @@ button:disabled {
 }
 
 .state {
-  color: #77736d;
-  background: white;
-  border: 1px solid #f0ece6;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
   text-align: center;
 }
 
@@ -807,7 +807,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(45, 39, 35, 0.35);
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .task-modal {
@@ -817,7 +817,7 @@ button:disabled {
   overflow-y: auto;
   padding: 25px;
   border-radius: 17px;
-  background: white;
+  background: var(--bg-card);
   box-shadow: 0 15px 50px rgba(0, 0, 0, 0.1);
 }
 
@@ -829,7 +829,7 @@ button:disabled {
 }
 
 .modal-header h2 {
-  color: #57524c;
+  color: var(--text-main);
   font-size: 21px;
   overflow-wrap: anywhere;
 }
@@ -838,8 +838,8 @@ button:disabled {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: #f7f3ef;
-  color: #77736d;
+  background: var(--bg-soft);
+  color: var(--text-secondary);
   font-size: 19px;
 }
 
@@ -849,15 +849,15 @@ button:disabled {
   max-height: 300px;
   object-fit: contain;
   border-radius: 10px;
-  background: #f7f3ef;
+  background: var(--bg-soft);
 }
 
 .detail-image-placeholder,
 .detail-image-message {
   padding: 28px 14px;
   border-radius: 10px;
-  background: #f7f3ef;
-  color: #77736d;
+  background: var(--bg-soft);
+  color: var(--text-secondary);
   text-align: center;
   font-size: 11px;
 }
@@ -865,13 +865,13 @@ button:disabled {
 .detail-image-message button {
   display: block;
   margin: 10px auto 0;
-  background: #f1edf8;
-  color: #6e5a92;
+  background: var(--bg-soft);
+  color: var(--text-main);
 }
 
 .detail-description {
   margin: 17px 0;
-  color: #57524c;
+  color: var(--text-main);
   font-size: 12px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -888,19 +888,59 @@ button:disabled {
   min-width: 0;
   padding: 11px;
   border-radius: 8px;
-  background: #fdfcfb;
+  background: var(--bg-soft);
 }
 
 .detail-fields dt {
   margin-bottom: 5px;
-  color: #817a72;
+  color: var(--text-muted);
   font-size: 10px;
 }
 
 .detail-fields dd {
-  color: #57524c;
+  color: var(--text-main);
   font-size: 11px;
   overflow-wrap: anywhere;
+}
+
+:global(.dark-theme) .primary-button {
+  color: #292a36;
+}
+
+:global(.dark-theme) .status.pending {
+  color: #e3c47e;
+  background: #4b402c;
+}
+
+:global(.dark-theme) .status.in-progress {
+  color: #d1bbee;
+  background: #40384f;
+}
+
+:global(.dark-theme) .status.completed,
+:global(.dark-theme) .message.success {
+  color: #afd1b1;
+  background: #304334;
+}
+
+:global(.dark-theme) .message.error {
+  color: #edaaa3;
+  background: #493334;
+}
+
+:global(.dark-theme) .delete-button {
+  color: #edaaa3;
+  background: #493334;
+}
+
+:global(.dark-theme) .secondary-button,
+:global(.dark-theme) .detail-image-message button {
+  color: #d1bbee;
+  background: #40384f;
+}
+
+:global(.dark-theme) .modal-overlay {
+  background: rgba(0, 0, 0, 0.65);
 }
 
 @media (max-width: 650px) {

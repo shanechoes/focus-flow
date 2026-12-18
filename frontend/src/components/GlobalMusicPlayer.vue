@@ -230,8 +230,8 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
             musicStore.setPlayingStatus(false);
             stopProgressInterval();
           } else if (event.data === YT.PlayerState.ENDED) {
-            musicStore.setPlayingStatus(false);
-            stopProgressInterval();
+            event.target.seekTo(0, true);
+            event.target.playVideo();
           }
         },
 

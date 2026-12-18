@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build output & cache
+dist/
+build/
+.next/
+*.tsbuildinfo
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Local uploaded files
+uploads/*
+!uploads/.gitkeep
+
+# System & Editor files
+.DS_Store
+Thumbs.db
+.vscode/

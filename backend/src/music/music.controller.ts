@@ -1,4 +1,14 @@
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiParam,
+  ApiProduces,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   Controller,
   Get,
@@ -42,21 +52,72 @@ interface AuthenticatedRequest extends Request {
 export class MusicController {
   constructor(private readonly musicService: MusicService) {}
 
+  @ApiOperation({
+    summary: 'Melihat daftar musik bawaan',
+    description: 'Endpoint GET /music/default.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Melihat daftar musik bawaan berhasil.',
+  })
   @Get('default')
   getDefaultMusic() {
     return this.musicService.getDefaultMusic();
   }
 
+  @ApiOperation({
+    summary: 'Melihat musik yang diunggah sendiri',
+    description: 'Endpoint GET /music/my.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Melihat musik yang diunggah sendiri berhasil.',
+  })
   @Get('my')
   getMyMusic(@Req() req: AuthenticatedRequest) {
     return this.musicService.getMyMusic(req.user.userId);
   }
 
+  @ApiOperation({
+    summary: 'Mencari video musik di YouTube',
+    description: 'Endpoint GET /music/youtube/search.',
+  })
+  @ApiQuery({
+    name: 'q',
+    description: 'Kata pencarian YouTube, minimal 2 karakter.',
+    required: true,
+    type: String,
+    example: 'lofi study music',
+    minLength: 2,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Berhasil mengambil data dari endpoint.',
+  })
   @Get('youtube/search')
   searchYouTube(@Query('q') query: string) {
     return this.musicService.searchYouTube(query);
   }
 
+  @ApiOperation({
+    summary: 'Mengunggah file musik',
+    description: 'Endpoint POST /music/upload.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        title: { type: 'string', example: 'Instrumental focus' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Berhasil menjalankan operasi endpoint.',
+  })
   @Post('upload')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -116,6 +177,20 @@ export class MusicController {
     return this.musicService.uploadMusic(req.user.userId, file, title);
   }
 
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Menghapus musik yang diunggah sendiri',
+    description: 'Endpoint DELETE /music/:id.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Menghapus musik yang diunggah sendiri berhasil.',
+  })
   @Delete(':id')
   deleteMusic(
     @Req() req: AuthenticatedRequest,
@@ -124,6 +199,21 @@ export class MusicController {
     return this.musicService.deleteMusic(req.user.userId, id);
   }
 
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Memutar atau mengunduh file musik',
+    description: 'Endpoint GET /music/:id/stream.',
+  })
+  @ApiProduces('audio/mpeg', 'audio/wav', 'audio/ogg')
+  @ApiResponse({
+    status: 200,
+    description: 'Berhasil mengambil data dari endpoint.',
+  })
   @Get(':id/stream')
   async streamMusic(
     @Req() req: AuthenticatedRequest,
@@ -140,4 +230,3 @@ export class MusicController {
     return new StreamableFile(createReadStream(result.filePath));
   }
 }
-

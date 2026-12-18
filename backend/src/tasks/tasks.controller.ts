@@ -1,4 +1,14 @@
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiParam,
+  ApiProduces,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import {
   Controller,
   Get,
@@ -43,36 +53,57 @@ interface AuthenticatedRequest {
 @Controller('tasks')
 @UseGuards(JwtAuthGuard)
 export class TasksController {
-  constructor(
-    private readonly tasksService: TasksService,
-  ) {}
+  constructor(private readonly tasksService: TasksService) {}
 
   // GET /tasks
+  @ApiOperation({
+    summary: 'Melihat daftar tugas sesuai peran pengguna',
+    description: 'Endpoint GET /tasks.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Melihat daftar tugas sesuai peran pengguna berhasil.',
+  })
   @Get()
-  findAll(
-    @Request() req: any,
-    @Query() filters: GetTasksQueryDto,
-  ) {
-    return this.tasksService.findAll(
-      req.user.userId,
-      req.user.role,
-      filters,
-    );
+  findAll(@Request() req: any, @Query() filters: GetTasksQueryDto) {
+    return this.tasksService.findAll(req.user.userId, req.user.role, filters);
   }
 
   // GET /tasks/:id
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Melihat detail satu tugas',
+    description: 'Endpoint GET /tasks/:id.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Melihat detail satu tugas berhasil.',
+  })
   @Get(':id')
-  findOne(
-    @Param('id', ParseIntPipe) id: number,
-    @Request() req: any,
-  ) {
-    return this.tasksService.findOne(
-      id,
-      req.user.userId,
-      req.user.role,
-    );
+  findOne(@Param('id', ParseIntPipe) id: number, @Request() req: any) {
+    return this.tasksService.findOne(id, req.user.userId, req.user.role);
   }
 
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Mengunduh gambar tugas',
+    description: 'Endpoint GET /tasks/:id/image.',
+  })
+  @ApiProduces('image/jpeg', 'image/png', 'image/webp')
+  @ApiResponse({
+    status: 200,
+    description: 'Berhasil mengambil data dari endpoint.',
+  })
   @Get(':id/image')
   async getImage(
     @Param('id', ParseIntPipe) id: number,
@@ -89,6 +120,28 @@ export class TasksController {
     });
   }
 
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Mengunggah atau mengganti gambar tugas',
+    description: 'Endpoint POST /tasks/:id/image.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Berhasil menjalankan operasi endpoint.',
+  })
   @Post(':id/image')
   @UseInterceptors(
     FileInterceptor('file', {
@@ -99,7 +152,10 @@ export class TasksController {
           callback(null, directory);
         },
         filename: (_req, file, callback) => {
-          callback(null, `${randomUUID()}${extname(file.originalname).toLowerCase()}`);
+          callback(
+            null,
+            `${randomUUID()}${extname(file.originalname).toLowerCase()}`,
+          );
         },
       }),
       limits: { fileSize: 5 * 1024 * 1024 },
@@ -142,11 +198,34 @@ export class TasksController {
   }
 
   // POST /tasks
+  @ApiOperation({
+    summary: 'Membuat tugas',
+    description: 'Endpoint POST /tasks.',
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Tugas yang tersimpan.',
+    schema: {
+      type: 'object',
+      example: {
+        id: 24,
+        userId: 12,
+        supervisorId: null,
+        title: 'Menyelesaikan laporan',
+        description: 'Laporan mingguan',
+        imagePath: null,
+        supervisorEmail: null,
+        deadline: '2026-12-31T17:00:00.000Z',
+        startedAt: null,
+        priority: 'High',
+        status: 'Pending',
+        createdAt: '2026-12-18T04:00:00.000Z',
+        completedAt: null,
+      },
+    },
+  })
   @Post()
-  create(
-    @Body() createTaskDto: CreateTaskDto,
-    @Request() req: any,
-  ) {
+  create(@Body() createTaskDto: CreateTaskDto, @Request() req: any) {
     return this.tasksService.create(
       createTaskDto,
       req.user.userId,
@@ -155,6 +234,38 @@ export class TasksController {
   }
 
   // PATCH /tasks/:id
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Memperbarui informasi tugas',
+    description: 'Endpoint PATCH /tasks/:id.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Tugas setelah perubahan tersimpan.',
+    schema: {
+      type: 'object',
+      example: {
+        id: 24,
+        userId: 12,
+        supervisorId: null,
+        title: 'Laporan final',
+        description: null,
+        imagePath: null,
+        supervisorEmail: null,
+        deadline: null,
+        startedAt: null,
+        priority: 'Medium',
+        status: 'Pending',
+        createdAt: '2026-12-18T04:00:00.000Z',
+        completedAt: null,
+      },
+    },
+  })
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,
@@ -170,55 +281,79 @@ export class TasksController {
   }
 
   // PATCH /tasks/:id/complete
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Menandai tugas selesai',
+    description: 'Endpoint PATCH /tasks/:id/complete.',
+  })
+  @ApiResponse({ status: 200, description: 'Menandai tugas selesai berhasil.' })
   @Patch(':id/complete')
   complete(
     @Param('id', ParseIntPipe) id: number,
     @Request() req: AuthenticatedRequest,
   ) {
-    return this.tasksService.complete(
-      id,
-      req.user.userId,
-      req.user.role,
-    );
+    return this.tasksService.complete(id, req.user.userId, req.user.role);
   }
 
   // PATCH /tasks/:id/start
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Memulai tugas',
+    description: 'Endpoint PATCH /tasks/:id/start.',
+  })
+  @ApiResponse({ status: 200, description: 'Memulai tugas berhasil.' })
   @Patch(':id/start')
   start(
     @Param('id', ParseIntPipe) id: number,
     @Request() req: AuthenticatedRequest,
   ) {
-    return this.tasksService.start(
-      id,
-      req.user.userId,
-      req.user.role,
-    );
+    return this.tasksService.start(id, req.user.userId, req.user.role);
   }
 
   // PATCH /tasks/:id/restore
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Mengembalikan tugas ke status Pending',
+    description: 'Endpoint PATCH /tasks/:id/restore.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Mengembalikan tugas ke status Pending berhasil.',
+  })
   @Patch(':id/restore')
-  restore(
-    @Param('id', ParseIntPipe) id: number,
-    @Request() req: any,
-  ) {
-    return this.tasksService.restore(
-      id,
-      req.user.userId,
-      req.user.role,
-    );
+  restore(@Param('id', ParseIntPipe) id: number, @Request() req: any) {
+    return this.tasksService.restore(id, req.user.userId, req.user.role);
   }
 
   // DELETE /tasks/:id
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Menghapus tugas',
+    description: 'Endpoint DELETE /tasks/:id.',
+  })
+  @ApiResponse({ status: 200, description: 'Menghapus tugas berhasil.' })
   @Delete(':id')
-  remove(
-    @Param('id', ParseIntPipe) id: number,
-    @Request() req: any,
-  ) {
-    return this.tasksService.remove(
-      id,
-      req.user.userId,
-      req.user.role,
-    );
+  remove(@Param('id', ParseIntPipe) id: number, @Request() req: any) {
+    return this.tasksService.remove(id, req.user.userId, req.user.role);
   }
 }
-

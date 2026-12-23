@@ -1,38 +1,105 @@
-<script setup lang="ts">
-import { ref, onMounted } from "vue";
+﻿<script setup lang="ts">
+import { ref, onMounted, computed, watch } from "vue";
 import api from "../services/api";
 import { useMusicStore } from "../stores/music";
 
 interface MusicItem {
-  id: number;
+  id: number | string;
   title: string;
   artist?: string;
   musicType?: string;
   videoId?: string;
   channelTitle?: string;
   thumbnail?: string;
+  channelName?: string;
+  thumbnailUrl?: string;
+  musicId?: number | null;
+  createdAt?: string | Date;
 }
 
-const activeTab = ref<"youtube" | "my">("youtube");
+const activeTab = ref<"youtube" | "favorites" | "my">("youtube");
 const musicStore = useMusicStore();
 
 const keyword = ref("");
 const youtubeResults = ref<MusicItem[]>([]);
 const myMusic = ref<MusicItem[]>([]);
+const recentMusic = ref<MusicItem[]>([]);
+const favorites = ref<MusicItem[]>([]);
+const favoriteSource = ref<"all" | "youtube" | "my_music">("all");
+const favoriteSort = ref<"recent" | "oldest" | "az">("recent");
+const favoriteFilter = ref("");
+const myMusicFilter = ref("");
+const myMusicSort = ref<"recent" | "oldest" | "az">("recent");
+const filteredMyMusic = computed(() => {
+  const query = myMusicFilter.value.trim().toLocaleLowerCase();
+  return myMusic.value
+    .filter((item) => item.title.toLocaleLowerCase().includes(query))
+    .slice()
+    .sort((a, b) =>
+      myMusicSort.value === "az"
+        ? a.title.localeCompare(b.title)
+        : myMusicSort.value === "oldest"
+          ? new Date(a.createdAt ?? 0).getTime() -
+            new Date(b.createdAt ?? 0).getTime()
+          : new Date(b.createdAt ?? 0).getTime() -
+            new Date(a.createdAt ?? 0).getTime(),
+    );
+});
+const filteredFavorites = computed(() => {
+  const query = favoriteFilter.value.trim().toLocaleLowerCase();
+  const list = favorites.value.filter(
+    (item) =>
+      (favoriteSource.value === "all" ||
+        item.musicType === favoriteSource.value) &&
+      item.title.toLocaleLowerCase().includes(query),
+  );
+  return [...list].sort((a, b) =>
+    favoriteSort.value === "recent"
+      ? new Date(b.createdAt ?? 0).getTime() -
+        new Date(a.createdAt ?? 0).getTime()
+      : favoriteSort.value === "oldest"
+        ? new Date(a.createdAt ?? 0).getTime() -
+          new Date(b.createdAt ?? 0).getTime()
+        : a.title.localeCompare(b.title),
+  );
+});
 
 const loading = ref(false);
+const hasSearched = ref(false);
 const uploading = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
+const toastMessage = computed(() => errorMessage.value || successMessage.value);
+let toastTimer: number | undefined;
+
+function clearToast() {
+  window.clearTimeout(toastTimer);
+  toastTimer = undefined;
+  errorMessage.value = "";
+  successMessage.value = "";
+}
+
+function notify(message: string, isError = false) {
+  clearToast();
+  errorMessage.value = isError ? message : "";
+  successMessage.value = isError ? "" : message;
+  toastTimer = window.setTimeout(() => {
+    errorMessage.value = "";
+    successMessage.value = "";
+    toastTimer = undefined;
+  }, 3000);
+}
 
 async function searchYouTube() {
   if (keyword.value.trim().length < 2) {
-    errorMessage.value = "Enter at least 2 characters.";
+    notify("Enter at least 2 characters.", true);
     return;
   }
 
   loading.value = true;
-  errorMessage.value = "";
+  hasSearched.value = false;
+  youtubeResults.value = [];
+  clearToast();
 
   try {
     const response = await api.get("/music/youtube/search", {
@@ -40,21 +107,29 @@ async function searchYouTube() {
     });
 
     youtubeResults.value = response.data.items ?? [];
+    hasSearched.value = true;
   } catch (error: any) {
-    errorMessage.value =
-      error.response?.data?.message ?? "Failed to search YouTube music.";
+    notify(
+      error.response?.data?.message ?? "Failed to search YouTube music.",
+      true,
+    );
   } finally {
     loading.value = false;
   }
 }
 
+watch(keyword, () => {
+  hasSearched.value = false;
+  youtubeResults.value = [];
+});
+
 function playYouTube(item: MusicItem) {
   if (!item.videoId) {
-    errorMessage.value = "This YouTube video does not have a valid ID.";
+    notify("This YouTube video does not have a valid ID.", true);
     return;
   }
 
-  errorMessage.value = "";
+  clearToast();
 
   musicStore.setCurrentMusic({
     id: item.videoId,
@@ -66,13 +141,106 @@ function playYouTube(item: MusicItem) {
   });
 }
 
+watch(
+  () => [musicStore.currentMusic?.id, musicStore.isPlaying] as const,
+  ([, playing]) => {
+    if (playing) window.setTimeout(() => void loadRecent(), 1500);
+  },
+);
+
+async function loadRecent() {
+  try {
+    recentMusic.value = (await api.get("/music/recent")).data;
+  } catch {
+    notify("Failed to load recent music.", true);
+  }
+}
+async function loadFavorites() {
+  try {
+    favorites.value = (await api.get("/music/favorites")).data;
+  } catch {
+    notify("Failed to load favorites.", true);
+  }
+}
+
+async function toggleFavorite(item: MusicItem) {
+  if (item.musicType === "my_music" || (activeTab.value === "my" && item.id)) {
+    const existing = favorites.value.find(
+      (favorite) =>
+        favorite.musicType === "my_music" &&
+        favorite.musicId === Number(item.id),
+    );
+    try {
+      if (existing) {
+        await api.delete(`/music/favorites/${existing.id}`);
+        notify("Removed from favorites.");
+      } else {
+        await api.post("/music/favorites", {
+          musicType: "my_music",
+          musicId: Number(item.id),
+          title: item.title,
+        });
+        notify("Added to favorites.");
+      }
+      await loadFavorites();
+    } catch {
+      notify("Failed to save favorite.", true);
+    }
+    return;
+  }
+  const videoId = item.videoId;
+
+  if (!videoId) {
+    notify("Invalid YouTube video ID.", true);
+    return;
+  }
+
+  const existing = favorites.value.find((f) => f.videoId === videoId);
+
+  try {
+    if (existing) {
+      await api.delete(`/music/favorites/${existing.id}`);
+      notify("Removed from favorites.");
+    } else {
+      await api.post("/music/favorites", {
+        musicType: "youtube",
+        videoId,
+        title: item.title,
+        channelName: item.channelTitle ?? item.channelName ?? "YouTube",
+        thumbnailUrl: item.thumbnail ?? item.thumbnailUrl ?? null,
+      });
+
+      notify("Added to favorites.");
+    }
+
+    await loadFavorites();
+  } catch {
+    notify("Failed to save favorite.", true);
+  }
+}
+
+async function deleteRecent(item: MusicItem) {
+  await api.delete(`/music/recent/${item.id}`);
+  await loadRecent();
+}
+function playSaved(item: MusicItem) {
+  playYouTube({
+    ...item,
+    videoId: item.videoId ?? String(item.id),
+    channelTitle: item.channelName,
+    thumbnail: item.thumbnailUrl,
+  });
+}
+
 async function loadMyMusic() {
   try {
     const response = await api.get("/music/my");
     myMusic.value = response.data;
   } catch (error: any) {
-    errorMessage.value =
-      error.response?.data?.message ?? "Failed to load your music library.";
+    notify(
+      error.response?.data?.message ?? "Failed to load your music library.",
+      true,
+    );
   }
 }
 
@@ -87,17 +255,15 @@ async function uploadMusic(event: Event) {
   formData.append("title", file.name.replace(/\.[^/.]+$/, ""));
 
   uploading.value = true;
-  errorMessage.value = "";
-  successMessage.value = "";
+  clearToast();
 
   try {
     await api.post("/music/upload", formData);
 
-    successMessage.value = "Music uploaded successfully!";
+    notify("Music uploaded successfully!");
     await loadMyMusic();
   } catch (error: any) {
-    errorMessage.value =
-      error.response?.data?.message ?? "Failed to upload music.";
+    notify(error.response?.data?.message ?? "Failed to upload music.", true);
   } finally {
     uploading.value = false;
     input.value = "";
@@ -105,7 +271,7 @@ async function uploadMusic(event: Event) {
 }
 
 function playLocalMusic(item: MusicItem) {
-  errorMessage.value = "";
+  clearToast();
 
   // Jika musik yang sama dipilih, ubah status
   // pemutaran melalui Global Music Player.
@@ -141,15 +307,18 @@ async function deleteMusic(item: MusicItem) {
       musicStore.clearCurrentMusic();
     }
 
-    successMessage.value = "Music deleted successfully.";
+    notify("Music deleted successfully.");
     await loadMyMusic();
   } catch (error: any) {
-    errorMessage.value =
-      error.response?.data?.message ?? "Failed to delete music.";
+    notify(error.response?.data?.message ?? "Failed to delete music.", true);
   }
 }
 
-onMounted(loadMyMusic);
+onMounted(() => {
+  void loadMyMusic();
+  void loadRecent();
+  void loadFavorites();
+});
 </script>
 
 <template>
@@ -167,7 +336,17 @@ onMounted(loadMyMusic);
         :class="{ active: activeTab === 'youtube' }"
         @click="activeTab = 'youtube'"
       >
-        YouTube
+        Search
+      </button>
+
+      <button
+        :class="{ active: activeTab === 'favorites' }"
+        @click="
+          activeTab = 'favorites';
+          loadFavorites();
+        "
+      >
+        Favorite
       </button>
 
       <button :class="{ active: activeTab === 'my' }" @click="activeTab = 'my'">
@@ -175,13 +354,15 @@ onMounted(loadMyMusic);
       </button>
     </div>
 
-    <p v-if="errorMessage" class="message error">
-      {{ errorMessage }}
-    </p>
-
-    <p v-if="successMessage" class="message success">
-      {{ successMessage }}
-    </p>
+    <Transition
+      ><p
+        v-if="toastMessage"
+        class="toast"
+        role="status"
+      >
+        {{ toastMessage }}
+      </p></Transition
+    >
 
     <section v-if="activeTab === 'youtube'" class="music-section">
       <div class="search-box">
@@ -196,32 +377,169 @@ onMounted(loadMyMusic);
         </button>
       </div>
 
-      <div v-if="youtubeResults.length" class="music-list">
-        <h2>Search Results</h2>
+      <!-- LOADING STATE -->
+      <div v-if="loading" class="empty-state">Searching YouTube music...</div>
 
-        <article
-          v-for="item in youtubeResults"
-          :key="item.videoId"
-          class="music-item"
-        >
+      <!-- SEARCH RESULTS -->
+      <div v-else-if="hasSearched" class="music-list">
+        <template v-if="youtubeResults.length">
+          <h2>Search Results</h2>
+
+          <article
+            v-for="item in youtubeResults"
+            :key="item.videoId"
+            class="music-item"
+          >
+            <img
+              v-if="item.thumbnail"
+              :src="item.thumbnail"
+              alt="Music thumbnail"
+            />
+
+            <div class="music-info">
+              <h3>{{ item.title }}</h3>
+              <p>{{ item.channelTitle }}</p>
+            </div>
+
+            <button @click="playYouTube(item)">Play</button>
+
+            <button
+              class="favorite-button"
+              :class="{
+                'is-favorite': favorites.some((f) => f.videoId === item.videoId),
+              }"
+              @click="toggleFavorite(item)"
+              :title="
+                favorites.some((f) => f.videoId === item.videoId)
+                  ? 'Remove from favorites'
+                  : 'Add to favorites'
+              "
+            >
+              {{ favorites.some((f) => f.videoId === item.videoId) ? "♥" : "♡" }}
+            </button>
+          </article>
+        </template>
+
+        <p v-else class="recent-empty">
+          No music found. Try another search keyword.
+        </p>
+      </div>
+
+      <!-- RECENTLY PLAYED -->
+      <div v-else-if="recentMusic.length" class="music-list recent-list">
+        <h2>Recently Played</h2>
+
+        <article v-for="item in recentMusic" :key="item.id" class="music-item">
           <img
-            v-if="item.thumbnail"
-            :src="item.thumbnail"
+            v-if="item.thumbnailUrl || item.thumbnail"
+            :src="item.thumbnailUrl || item.thumbnail"
             alt="Music thumbnail"
           />
 
           <div class="music-info">
             <h3>{{ item.title }}</h3>
-            <p>{{ item.channelTitle }}</p>
+            <p>{{ item.channelName || item.channelTitle }}</p>
           </div>
 
-          <button @click="playYouTube(item)">Play</button>
+          <button
+            class="favorite-button"
+            :class="{
+              'is-favorite': favorites.some((f) => f.videoId === item.videoId),
+            }"
+            @click="toggleFavorite(item)"
+            :title="
+              favorites.some((f) => f.videoId === item.videoId)
+                ? 'Remove from favorites'
+                : 'Add to favorites'
+            "
+          >
+            {{ favorites.some((f) => f.videoId === item.videoId) ? "♥" : "♡" }}
+          </button>
+
+          <button @click="playSaved(item)">Play</button>
+
+          <button class="delete-button" @click="deleteRecent(item)">
+            Delete
+          </button>
         </article>
       </div>
 
-      <p v-else-if="!loading" class="empty-state">
+      <!-- EMPTY STATE -->
+      <p v-else class="empty-state">
         Search for YouTube music to accompany your focus sessions.
       </p>
+    </section>
+
+    <section v-else-if="activeTab === 'favorites'" class="music-section">
+      <div class="favorite-filters">
+        <label
+          >Title
+          <input
+            v-model="favoriteFilter"
+            type="search"
+            placeholder="Search title..."
+        /></label>
+        <label
+          >Source
+          <select v-model="favoriteSource">
+            <option value="all">All</option>
+            <option value="youtube">YouTube</option>
+            <option value="my_music">My Music</option>
+          </select></label
+        >
+        <label
+          >Sort
+          <select v-model="favoriteSort">
+            <option value="recent">Recently Added</option>
+            <option value="oldest">Oldest Added</option>
+            <option value="az">A–Z</option>
+          </select></label
+        >
+        <span>{{ filteredFavorites.length }} items</span>
+      </div>
+      <div v-if="filteredFavorites.length" class="music-list">
+        <article
+          v-for="item in filteredFavorites"
+          :key="item.id"
+          class="music-item"
+        >
+          <img
+            v-if="item.musicType === 'youtube' && item.thumbnailUrl"
+            :src="item.thumbnailUrl"
+            alt="Music thumbnail"
+          />
+          <div v-else class="music-icon">♫</div>
+          <div class="music-info">
+            <h3>{{ item.title }}</h3>
+            <p>
+              {{
+                item.musicType === "my_music"
+                  ? "Personal Music"
+                  : item.channelName
+              }}
+            </p>
+          </div>
+
+          <button
+            class="favorite-button is-favorite"
+            @click="toggleFavorite(item)"
+            title="Remove from favorites"
+          >
+            ♥
+          </button>
+
+          <button
+            @click="
+              item.musicType === 'my_music'
+                ? playLocalMusic({ id: item.musicId!, title: item.title })
+                : playSaved(item)
+            "
+          >
+            Play
+          </button>
+        </article>
+      </div>
+      <p v-else class="empty-state">No favorite music yet.</p>
     </section>
 
     <section v-else class="music-section">
@@ -242,14 +560,61 @@ onMounted(loadMyMusic);
         </label>
       </div>
 
-      <div v-if="myMusic.length" class="music-list">
-        <article v-for="item in myMusic" :key="item.id" class="music-item">
+      <div class="favorite-filters my-music-filters">
+        <label>
+          Title
+          <input
+            v-model="myMusicFilter"
+            type="search"
+            placeholder="Search title..."
+            aria-label="Search My Music by title"
+          />
+        </label>
+
+        <label>
+          Sort
+          <select v-model="myMusicSort" aria-label="Sort My Music">
+            <option value="recent">Recently Added</option>
+            <option value="oldest">Oldest Added</option>
+            <option value="az">A–Z</option>
+          </select>
+        </label>
+
+        <span>{{ filteredMyMusic.length }} items</span>
+      </div>
+
+      <div v-if="filteredMyMusic.length" class="music-list">
+        <article
+          v-for="item in filteredMyMusic"
+          :key="item.id"
+          class="music-item"
+        >
           <div class="music-icon">♫</div>
 
           <div class="music-info">
             <h3>{{ item.title }}</h3>
             <p>Personal Music</p>
           </div>
+
+          <button
+            class="favorite-button"
+            :class="{
+              'is-favorite': favorites.some(
+                (f) =>
+                  f.musicType === 'my_music' && f.musicId === Number(item.id),
+              ),
+            }"
+            @click="toggleFavorite({ ...item, musicType: 'my_music' })"
+          >
+            {{
+              favorites.some(
+                (f) =>
+                  f.musicType === "my_music" && f.musicId === Number(item.id),
+              )
+                ? "♥"
+                : "♡"
+            }}
+          </button>
 
           <button @click="playLocalMusic(item)">Play</button>
 
@@ -260,7 +625,11 @@ onMounted(loadMyMusic);
       </div>
 
       <p v-else class="empty-state">
-        No personal music yet. Upload your first music file!
+        {{
+          myMusic.length
+            ? "No music matches this filter."
+            : "No personal music yet. Upload your first music file!"
+        }}
       </p>
     </section>
   </div>
@@ -395,6 +764,53 @@ onMounted(loadMyMusic);
   margin: 0 0 15px;
 }
 
+.favorite-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.favorite-filters label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.favorite-filters input,
+.favorite-filters select,
+.my-music-filter select {
+  min-height: 37px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 9px 11px;
+  background: var(--bg-soft);
+  color: var(--text-main);
+  font: inherit;
+  outline: none;
+}
+
+.favorite-filters input::placeholder {
+  color: var(--text-muted);
+}
+
+.favorite-filters input:focus,
+.favorite-filters select:focus,
+.my-music-filter select:focus {
+  border-color: var(--accent-color);
+}
+
+.favorite-filters span {
+  margin-left: auto;
+}
+
+.my-music-filter select {
+  flex: 0 0 auto;
+}
+
 .upload-card h2 {
   color: var(--text-main);
   font-size: 14px;
@@ -472,6 +888,17 @@ onMounted(loadMyMusic);
 
 .music-item .delete-button {
   background: var(--bg-accent);
+  color: var(--accent-color);
+}
+
+.music-item .favorite-button {
+  background: var(--bg-accent);
+  color: var(--text-secondary);
+  font-size: 17px;
+  padding: 5px 10px;
+}
+
+.music-item .favorite-button.is-favorite {
   color: var(--accent-color);
 }
 
@@ -612,6 +1039,13 @@ onMounted(loadMyMusic);
   font-size: 11px;
 }
 
+.recent-empty {
+  text-align: center;
+  padding: 35px 15px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
 /* MESSAGES */
 .message {
   padding: 12px;
@@ -620,18 +1054,47 @@ onMounted(loadMyMusic);
   font-size: 11px;
 }
 
-.error {
-  background: var(--bg-accent);
-  color: var(--accent-color);
-}
-
 .success {
   background: var(--bg-soft);
   color: var(--text-main);
 }
 
+.toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1200;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 14px 18px;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent-hover);
+  border-radius: 12px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  box-shadow: 0 8px 24px var(--shadow-color);
+  font-size: 12px;
+}
+.v-enter-active,
+.v-leave-active {
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+.v-enter-from,
+.v-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
 /* RESPONSIVE */
 @media (max-width: 600px) {
+  .toast {
+    top: 12px;
+    right: 12px;
+    left: 12px;
+    max-width: none;
+  }
+
   .page-header h1 {
     font-size: 23px;
   }

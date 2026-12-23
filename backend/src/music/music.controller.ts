@@ -36,6 +36,7 @@ import { extname, join } from 'path';
 import { createReadStream } from 'fs';
 
 import { MusicService } from './music.service';
+import { FavoriteMusicDto } from './dto/favorite-music.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
 interface AuthenticatedRequest extends Request {
@@ -97,6 +98,169 @@ export class MusicController {
   @Get('youtube/search')
   searchYouTube(@Query('q') query: string) {
     return this.musicService.searchYouTube(query);
+  }
+
+  @ApiOperation({
+    summary: 'Melihat riwayat musik terbaru',
+    description: 'Mengambil hingga 10 video YouTube yang terakhir diputar.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Berhasil mengambil riwayat musik terbaru.',
+  })
+  @Get('recent')
+  getRecent(@Req() req: AuthenticatedRequest) {
+    return this.musicService.getRecent(req.user.userId);
+  }
+  @ApiOperation({
+    summary: 'Mencatat musik yang baru diputar',
+    description: 'Menyimpan atau memperbarui riwayat pemutaran video YouTube.',
+  })
+  @ApiBody({
+    description: 'Informasi video YouTube yang baru diputar.',
+    schema: {
+      type: 'object',
+      required: ['videoId', 'title', 'channelName'],
+      properties: {
+        videoId: { type: 'string', example: 'jfKfPfyJRdk' },
+        title: { type: 'string', example: 'lofi hip hop radio' },
+        channelName: { type: 'string', example: 'Lofi Girl' },
+        thumbnailUrl: {
+          type: 'string',
+          nullable: true,
+          example: 'https://example.com/thumbnail.jpg',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Riwayat pemutaran musik berhasil dicatat.',
+  })
+  @Post('recent')
+  recordRecent(
+    @Req() req: AuthenticatedRequest,
+    @Body() item: any,
+  ) {
+    return this.musicService.recordRecent(req.user.userId, item);
+  }
+  @ApiOperation({
+    summary: 'Menghapus item riwayat musik',
+    description: 'Menghapus item riwayat berdasarkan ID milik pengguna aktif.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik item riwayat musik.',
+    type: Number,
+    example: 1,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Operasi penghapusan riwayat berhasil.',
+    schema: {
+      type: 'object',
+      properties: { success: { type: 'boolean', example: true } },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'ID riwayat bukan bilangan bulat yang valid.',
+  })
+  @Delete('recent/:id')
+  deleteRecent(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.musicService.deleteRecent(req.user.userId, id);
+  }
+  @ApiOperation({
+    summary: 'Melihat musik favorit',
+    description: 'Mengambil daftar YouTube dan My Music yang difavoritkan.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Berhasil mengambil daftar musik favorit.',
+  })
+  @Get('favorites')
+  getFavorites(@Req() req: AuthenticatedRequest) {
+    return this.musicService.getFavorites(req.user.userId);
+  }
+  @ApiOperation({
+    summary: 'Menambahkan musik ke favorit',
+    description:
+      'Tambahkan video YouTube dengan videoId atau musik pribadi dengan musicId.',
+  })
+  @ApiBody({
+    description:
+      'Untuk YouTube, isi musicType "youtube" dan videoId. Untuk musik pribadi, isi musicType "my_music" dan musicId.',
+    schema: {
+      type: 'object',
+      required: ['musicType', 'title'],
+      properties: {
+        musicType: {
+          type: 'string',
+          enum: ['youtube', 'my_music'],
+          example: 'youtube',
+        },
+        videoId: { type: 'string', example: 'jfKfPfyJRdk' },
+        musicId: { type: 'integer', minimum: 1, example: 1 },
+        title: { type: 'string', example: 'lofi hip hop radio' },
+        channelName: { type: 'string', example: 'Lofi Girl' },
+        thumbnailUrl: {
+          type: 'string',
+          nullable: true,
+          example: 'https://example.com/thumbnail.jpg',
+        },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Musik berhasil ditambahkan ke favorit.',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Data favorit tidak valid atau videoId tidak diberikan.',
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Musik pribadi tidak ditemukan atau bukan milik pengguna.',
+  })
+  @Post('favorites')
+  addFavorite(
+    @Req() req: AuthenticatedRequest,
+    @Body() item: FavoriteMusicDto,
+  ) {
+    return this.musicService.addFavorite(req.user.userId, item);
+  }
+  @ApiOperation({
+    summary: 'Menghapus musik dari favorit',
+    description: 'Menghapus item favorit berdasarkan ID milik pengguna aktif.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik item favorit.',
+    type: Number,
+    example: 1,
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Operasi penghapusan favorit berhasil.',
+    schema: {
+      type: 'object',
+      properties: { success: { type: 'boolean', example: true } },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'ID favorit bukan bilangan bulat yang valid.',
+  })
+  @Delete('favorites/:id')
+  deleteFavorite(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.musicService.deleteFavorite(req.user.userId, id);
   }
 
   @ApiOperation({

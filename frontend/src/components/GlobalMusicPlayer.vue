@@ -9,6 +9,8 @@ interface YouTubePlayer {
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
   getDuration(): number;
+  setSize(width: number, height: number): void;
+  getIframe(): HTMLIFrameElement;
   getVideoData(): {
     isLiveContent?: boolean;
     isLive?: boolean;
@@ -55,8 +57,10 @@ let youtubePlayer: YouTubePlayer | null = null;
 let youtubeApiPromise: Promise<void> | null = null;
 let progressInterval: number | null = null;
 let loadId = 0;
+let recentRecordedForLoad = -1;
 
 const youtubeContainer = ref<HTMLDivElement | null>(null);
+const youtubeFrame = ref<HTMLDivElement | null>(null);
 const loading = ref(false);
 const errorMessage = ref("");
 const isLiveStream = ref(false);
@@ -172,6 +176,16 @@ function destroyYouTubePlayer() {
   }
 }
 
+function resizeYouTubePlayer() {
+  if (!youtubePlayer) return;
+
+  const iframe = youtubePlayer.getIframe();
+  if (!iframe) return;
+
+  iframe.style.width = "100%";
+  iframe.style.height = "100%";
+}
+
 async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
   loading.value = true;
 
@@ -206,6 +220,8 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
         onReady: (event) => {
           if (currentLoadId !== loadId) return;
 
+          resizeYouTubePlayer();
+
           const videoData = event.target.getVideoData();
           const total = event.target.getDuration();
 
@@ -229,6 +245,16 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
           if (event.data === YT.PlayerState.PLAYING) {
             musicStore.setPlayingStatus(true);
             startYouTubeProgress();
+            const currentMusic = musicStore.currentMusic;
+            if (currentMusic?.type === "youtube" && recentRecordedForLoad !== currentLoadId) {
+              recentRecordedForLoad = currentLoadId;
+              void api.post("/music/recent", {
+                videoId: currentMusic.videoId ?? String(currentMusic.id),
+                title: currentMusic.title,
+                channelName: currentMusic.artist || "YouTube",
+                thumbnailUrl: currentMusic.thumbnail,
+              }).catch((error) => console.error("Failed to save recent music:", error));
+            }
           } else if (event.data === YT.PlayerState.PAUSED) {
             musicStore.setPlayingStatus(false);
             stopProgressInterval();
@@ -398,6 +424,18 @@ watch(
 );
 
 watch(
+  youtubeFrame,
+  (frame, _previousFrame, onCleanup) => {
+    if (!frame) return;
+
+    const observer = new ResizeObserver(resizeYouTubePlayer);
+    observer.observe(frame);
+    onCleanup(() => observer.disconnect());
+  },
+  { flush: "post" },
+);
+
+watch(
   () => musicStore.isPlaying,
   (isPlaying) => {
     if (isYouTubeMusic.value && youtubePlayer) {
@@ -518,7 +556,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div v-if="isYouTubeMusic" class="youtube-player">
+      <div v-if="isYouTubeMusic" ref="youtubeFrame" class="youtube-player">
         <div ref="youtubeContainer"></div>
       </div>
 
@@ -734,14 +772,17 @@ onBeforeUnmount(() => {
 
 .youtube-player {
   position: relative;
+  display: block;
   width: 100%;
+  min-width: 0;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 12px;
   background: var(--bg-card);
 }
 
-.youtube-player > div {
+.youtube-player > div,
+.youtube-player > iframe {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -756,6 +797,7 @@ onBeforeUnmount(() => {
   width: 100% !important;
   height: 100% !important;
   max-width: 100%;
+  box-sizing: border-box;
   border: 0;
   border-radius: 12px;
 }

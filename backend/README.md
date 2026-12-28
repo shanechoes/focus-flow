@@ -41,15 +41,38 @@ first Admin, run the following once with that account's email:
 UPDATE users SET role = 'Admin' WHERE email = 'admin@example.com';
 ```
 
-Admins can then assign the Supervisor role from the Users page. Supervisors
-can assign tasks to Members, and Members can manage their own tasks. Guest
-access is a read-only demo and does not create an account or save data.
+Admins can create accounts with any role and change roles from the Users page.
+Supervisors can assign tasks to Members and manage personal tasks that can be
+linked to their own Pomodoro sessions. Members can manage their own tasks.
+Guest access is a read-only demo and does not create an account or save data.
+
+## Recommended music playlists
+
+Apply `migrations/2026-12-21-add-recommended-playlists.sql` to the MySQL
+database before using playlist recommendations. Admins can search YouTube,
+choose and order tracks, then publish playlists for Members on the Music page.
+Configure `YOUTUBE_API_KEY` in `backend/.env` to enable YouTube search.
 
 ## Task supervisor email field
 
 Apply the SQL migration in `migrations/2026-12-07-add-supervisor-email-to-tasks.sql`
-to the existing MySQL database before restarting the backend. Tasks can store
-the supervisor's email address, but completion notifications are not sent.
+and `migrations/2026-12-11-add-task-notification-supervisors.sql` to the
+existing MySQL database before restarting the backend. Members can choose one
+or more registered Supervisors for a task. When the task is completed,
+VeloTask emails the selected Supervisors using the SMTP settings below.
+Configure these values in `backend/.env`:
+
+```env
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=your-smtp-user
+SMTP_PASS=your-smtp-password
+SMTP_FROM=VeloTask <no-reply@example.com>
+SMTP_SECURE=false
+```
+
+`SMTP_FROM` is optional and defaults to `SMTP_USER`. Use the SMTP host, port,
+credentials, and TLS setting provided by your email provider.
 
 ## Compile and run the project
 

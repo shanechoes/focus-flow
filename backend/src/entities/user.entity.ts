@@ -4,7 +4,11 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+
+import { SupervisorTeam } from './supervisor-team.entity';
 
 export enum UserRole {
   ADMIN = 'Admin',
@@ -35,6 +39,20 @@ export class User {
 
   @Column({ name: 'profile_photo', type: 'varchar', length: 255, nullable: true })
   profilePhoto: string | null;
+
+  @Column({ name: 'last_login_at', type: 'datetime', nullable: true })
+  lastLoginAt: Date | null;
+
+  @Column({ name: 'team_id', type: 'int', unsigned: true, nullable: true })
+  teamId: number | null;
+
+  @ManyToOne(() => SupervisorTeam, (team) => team.members, {
+    nullable: true,
+    onDelete: 'SET NULL',
+    onUpdate: 'CASCADE',
+  })
+  @JoinColumn({ name: 'team_id' })
+  team: SupervisorTeam | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;

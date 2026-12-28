@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Req,
   UseGuards,
@@ -26,6 +27,8 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { UpdatePasswordDto } from './dto/update-password.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
+import { CreateAdminUserDto } from './dto/create-admin-user.dto';
+import { ManageSupervisorTeamDto } from './dto/manage-supervisor-team.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -51,8 +54,14 @@ export class UsersController {
   @Get('team-members')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPERVISOR)
-  async getTeamMembers() {
-    return this.usersService.findMembers();
+  async getTeamMembers(@Req() req: AuthenticatedRequest) {
+    return this.usersService.findMembers(req.user.userId);
+  }
+
+  @Get('supervisors')
+  @UseGuards(JwtAuthGuard)
+  async getSupervisors() {
+    return this.usersService.findSupervisors();
   }
 
   @Get('admin/users')
@@ -60,6 +69,57 @@ export class UsersController {
   @Roles(UserRole.ADMIN)
   async listUsers() {
     return this.usersService.listUsers();
+  }
+
+  @Get('admin/teams')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async listSupervisorTeams() {
+    return this.usersService.listSupervisorTeams();
+  }
+
+  @Post('admin/teams')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async createSupervisorTeam(@Body() dto: ManageSupervisorTeamDto) {
+    return this.usersService.createSupervisorTeam(dto);
+  }
+
+  @Patch('admin/teams/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async updateSupervisorTeam(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ManageSupervisorTeamDto,
+  ) {
+    return this.usersService.updateSupervisorTeam(id, dto);
+  }
+
+  @Delete('admin/teams/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async deleteSupervisorTeam(@Param('id', ParseIntPipe) id: number) {
+    return this.usersService.deleteSupervisorTeam(id);
+  }
+
+  @Post('admin/users')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async createAdminUser(@Body() createAdminUserDto: CreateAdminUserDto) {
+    return this.usersService.createAdminUser(createAdminUserDto);
+  }
+
+  @Get('admin/users/:id/photo')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async getUserProfilePhoto(
+    @Param('id', ParseIntPipe) userId: number,
+  ) {
+    const result = await this.usersService.getProfilePhoto(userId);
+
+    return new StreamableFile(createReadStream(result.filePath), {
+      type: result.contentType,
+    });
   }
 
   @Patch('admin/users/:id/role')

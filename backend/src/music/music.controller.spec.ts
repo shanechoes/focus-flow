@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { MusicController } from './music.controller';
+import { MusicService } from './music.service';
 
 describe('MusicController', () => {
   let controller: MusicController;
@@ -7,6 +8,7 @@ describe('MusicController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [MusicController],
+      providers: [{ provide: MusicService, useValue: {} }],
     }).compile();
 
     controller = module.get<MusicController>(MusicController);

@@ -420,12 +420,6 @@ const resumeSession = async () => {
 const interruptSession = async () => {
   if (!activeSession.value || actionLoading.value) return;
 
-  const confirmed = window.confirm(
-    'Are you sure you want to interrupt this session?'
-  );
-
-  if (!confirmed) return;
-
   try {
     actionLoading.value = true;
     errorMessage.value = '';
@@ -511,7 +505,7 @@ const initializePomodoro = async () => {
         historyResponse,
       ] = await Promise.all([
         api.get('/pomodoro/settings'),
-        api.get('/tasks'),
+        api.get('/tasks', { params: { scope: 'personal' } }),
         api.get('/pomodoro/active'),
         api.get('/pomodoro/sessions'),
       ]);

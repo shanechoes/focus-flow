@@ -192,7 +192,7 @@ onMounted(() => {
     <header class="guest-header">
       <RouterLink class="brand" to="/login">
         <span class="brand-icon">🍅</span>
-        FocusFlow
+        VeloTask
       </RouterLink>
       <RouterLink class="sign-in" to="/login">Masuk</RouterLink>
     </header>

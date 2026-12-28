@@ -20,6 +20,9 @@ import PomodoroView from "../views/PomodoroView.vue";
 import SettingsView from "../views/SettingsView.vue";
 import ProfileView from "../views/ProfileView.vue";
 import AdminUsersView from "../views/AdminUsersView.vue";
+import AdminMusicView from "../views/AdminMusicView.vue";
+import AdminAnalyticsView from "../views/AdminAnalyticsView.vue";
+import AdminTeamsView from "../views/AdminTeamsView.vue";
 import SupervisorTasksView from "../views/SupervisorTasksView.vue";
 import GuestDemoView from "../views/GuestDemoView.vue";
 
@@ -77,9 +80,33 @@ const router = createRouter({
           meta: { allowedRoles: ["Supervisor"] },
         },
         {
+          path: "personal-tasks",
+          name: "supervisor-personal-tasks",
+          component: TasksView,
+          meta: { allowedRoles: ["Supervisor"] },
+        },
+        {
           path: "users",
           name: "admin-users",
           component: AdminUsersView,
+          meta: { allowedRoles: ["Admin"] },
+        },
+        {
+          path: "analytics",
+          name: "admin-analytics",
+          component: AdminAnalyticsView,
+          meta: { allowedRoles: ["Admin"] },
+        },
+        {
+          path: "teams",
+          name: "admin-teams",
+          component: AdminTeamsView,
+          meta: { allowedRoles: ["Admin"] },
+        },
+        {
+          path: "music-management",
+          name: "admin-music",
+          component: AdminMusicView,
           meta: { allowedRoles: ["Admin"] },
         },
         {

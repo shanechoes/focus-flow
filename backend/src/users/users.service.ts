@@ -13,18 +13,23 @@ import {
 import { resolve } from 'path';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { compare, hash } from 'bcryptjs';
 
 import { User, UserRole } from '../entities/user.entity';
 import { Task, TaskPriority, TaskStatus } from '../entities/task.entity';
+import { SupervisorTeam } from '../entities/supervisor-team.entity';
 import { CreateUserDto } from './dto/create-user.dto';
+import { CreateAdminUserDto } from './dto/create-admin-user.dto';
+import { ManageSupervisorTeamDto } from './dto/manage-supervisor-team.dto';
 
 @Injectable()
 export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    @InjectRepository(SupervisorTeam)
+    private readonly teamRepository: Repository<SupervisorTeam>,
   ) {}
 
   async getUserCount(): Promise<number> {
@@ -38,9 +43,12 @@ export class UsersService {
     });
   }
 
-  async findMembers() {
+  async findMembers(supervisorId: number) {
     return this.userRepository.find({
-      where: { role: UserRole.MEMBER },
+      where: {
+        role: UserRole.MEMBER,
+        team: { supervisorId },
+      },
       select: { id: true, name: true, email: true },
       order: { name: 'ASC' },
     });
@@ -54,9 +62,177 @@ export class UsersService {
         email: true,
         role: true,
         createdAt: true,
+        teamId: true,
       },
       order: { name: 'ASC' },
     });
+  }
+
+  async recordSuccessfulLogin(userId: number): Promise<void> {
+    await this.userRepository.update(userId, { lastLoginAt: new Date() });
+  }
+
+  async listSupervisorTeams() {
+    return this.teamRepository.find({
+      relations: { supervisor: true, members: true },
+      order: { name: 'ASC' },
+    });
+  }
+
+  async createSupervisorTeam(dto: ManageSupervisorTeamDto) {
+    const name = dto.name.trim();
+    this.validateTeamName(name);
+
+    return this.userRepository.manager.transaction(async (manager) => {
+      const users = manager.getRepository(User);
+      const teams = manager.getRepository(SupervisorTeam);
+      await this.validateSupervisor(users, dto.supervisorId);
+      await this.validateTeamMembers(users, dto.memberIds);
+      await this.ensureUniqueTeamName(teams, name);
+
+      const team = await teams.save(teams.create({
+        name,
+        supervisorId: dto.supervisorId,
+      }));
+
+      if (dto.memberIds.length > 0) {
+        await users.update({ id: In(dto.memberIds) }, { teamId: team.id });
+      }
+
+      return teams.findOne({
+        where: { id: team.id },
+        relations: { supervisor: true, members: true },
+      });
+    });
+  }
+
+  async updateSupervisorTeam(id: number, dto: ManageSupervisorTeamDto) {
+    const name = dto.name.trim();
+    this.validateTeamName(name);
+
+    return this.userRepository.manager.transaction(async (manager) => {
+      const users = manager.getRepository(User);
+      const teams = manager.getRepository(SupervisorTeam);
+      const team = await teams.findOne({ where: { id } });
+
+      if (!team) {
+        throw new NotFoundException('Tim tidak ditemukan.');
+      }
+
+      await this.validateSupervisor(users, dto.supervisorId);
+      await this.validateTeamMembers(users, dto.memberIds);
+      await this.ensureUniqueTeamName(teams, name, id);
+
+      team.name = name;
+      team.supervisorId = dto.supervisorId;
+      await teams.save(team);
+
+      await users.update({ teamId: id }, { teamId: null });
+      if (dto.memberIds.length > 0) {
+        await users.update({ id: In(dto.memberIds) }, { teamId: id });
+      }
+
+      return teams.findOne({
+        where: { id },
+        relations: { supervisor: true, members: true },
+      });
+    });
+  }
+
+  async deleteSupervisorTeam(id: number) {
+    const result = await this.teamRepository.delete(id);
+
+    if (!result.affected) {
+      throw new NotFoundException('Tim tidak ditemukan.');
+    }
+
+    return { message: 'Tim berhasil dihapus.' };
+  }
+
+  private validateTeamName(name: string) {
+    if (!name || name.length > 100) {
+      throw new BadRequestException('Nama tim wajib diisi (maksimal 100 karakter).');
+    }
+  }
+
+  private async validateSupervisor(
+    users: Repository<User>,
+    supervisorId: number,
+  ) {
+    const supervisor = await users.findOne({
+      where: { id: supervisorId, role: UserRole.SUPERVISOR },
+      select: { id: true },
+    });
+
+    if (!supervisor) {
+      throw new BadRequestException('Supervisor yang dipilih tidak valid.');
+    }
+  }
+
+  private async validateTeamMembers(users: Repository<User>, memberIds: number[]) {
+    if (new Set(memberIds).size !== memberIds.length) {
+      throw new BadRequestException('Anggota tim tidak boleh duplikat.');
+    }
+
+    if (memberIds.length === 0) return;
+
+    const members = await users.find({
+      where: { id: In(memberIds) },
+      select: { id: true, role: true },
+    });
+
+    if (
+      members.length !== memberIds.length ||
+      members.some((member) => member.role !== UserRole.MEMBER)
+    ) {
+      throw new BadRequestException('Semua anggota tim harus merupakan Member yang valid.');
+    }
+  }
+
+  private async ensureUniqueTeamName(
+    teams: Repository<SupervisorTeam>,
+    name: string,
+    exceptId?: number,
+  ) {
+    const existingTeam = await teams.findOne({ where: { name } });
+
+    if (existingTeam && existingTeam.id !== exceptId) {
+      throw new ConflictException('Nama tim sudah digunakan.');
+    }
+  }
+
+  async createAdminUser(createAdminUserDto: CreateAdminUserDto) {
+    const { name, email, password, role = UserRole.MEMBER } = createAdminUserDto;
+    const normalizedName = name.trim();
+    const normalizedEmail = email.trim();
+
+    if (!normalizedName) {
+      throw new BadRequestException('Nama tidak boleh kosong.');
+    }
+
+    const existingUser = await this.userRepository.findOne({
+      where: { email: normalizedEmail },
+      select: { id: true },
+    });
+
+    if (existingUser) {
+      throw new ConflictException('Email sudah terdaftar');
+    }
+
+    const user = this.userRepository.create({
+      name: normalizedName,
+      email: normalizedEmail,
+      password: await hash(password, 10),
+      role,
+    });
+    const savedUser = await this.userRepository.save(user);
+
+    return {
+      id: savedUser.id,
+      name: savedUser.name,
+      email: savedUser.email,
+      role: savedUser.role,
+    };
   }
 
   async updateRole(userId: number, role: UserRole, actorId: number) {
@@ -77,6 +253,20 @@ export class UsersService {
       throw new BadRequestException(
         'Admin terakhir tidak dapat mengubah role dirinya sendiri.',
       );
+    }
+
+    if (
+      user.role === UserRole.SUPERVISOR &&
+      role !== UserRole.SUPERVISOR &&
+      (await this.teamRepository.count({ where: { supervisorId: userId } })) > 0
+    ) {
+      throw new BadRequestException(
+        'Supervisor yang masih memimpin tim tidak dapat mengubah role.',
+      );
+    }
+
+    if (role !== UserRole.MEMBER) {
+      user.teamId = null;
     }
 
     user.role = role;

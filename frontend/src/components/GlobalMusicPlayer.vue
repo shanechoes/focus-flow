@@ -9,6 +9,8 @@ interface YouTubePlayer {
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
   getDuration(): number;
+  setSize(width: number, height: number): void;
+  getIframe(): HTMLIFrameElement;
   getVideoData(): {
     isLiveContent?: boolean;
     isLive?: boolean;
@@ -55,11 +57,14 @@ let youtubePlayer: YouTubePlayer | null = null;
 let youtubeApiPromise: Promise<void> | null = null;
 let progressInterval: number | null = null;
 let loadId = 0;
+let recentRecordedForLoad = -1;
 
 const youtubeContainer = ref<HTMLDivElement | null>(null);
+const youtubeFrame = ref<HTMLDivElement | null>(null);
 const loading = ref(false);
 const errorMessage = ref("");
 const isLiveStream = ref(false);
+const isExpanded = ref(false);
 
 const currentMusic = computed(() => musicStore.currentMusic);
 
@@ -171,6 +176,16 @@ function destroyYouTubePlayer() {
   }
 }
 
+function resizeYouTubePlayer() {
+  if (!youtubePlayer) return;
+
+  const iframe = youtubePlayer.getIframe();
+  if (!iframe) return;
+
+  iframe.style.width = "100%";
+  iframe.style.height = "100%";
+}
+
 async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
   loading.value = true;
 
@@ -205,6 +220,8 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
         onReady: (event) => {
           if (currentLoadId !== loadId) return;
 
+          resizeYouTubePlayer();
+
           const videoData = event.target.getVideoData();
           const total = event.target.getDuration();
 
@@ -228,13 +245,29 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
           if (event.data === YT.PlayerState.PLAYING) {
             musicStore.setPlayingStatus(true);
             startYouTubeProgress();
+            const currentMusic = musicStore.currentMusic;
+            if (currentMusic?.type === "youtube" && recentRecordedForLoad !== currentLoadId) {
+              recentRecordedForLoad = currentLoadId;
+              void api.post("/music/recent", {
+                videoId: currentMusic.videoId ?? String(currentMusic.id),
+                title: currentMusic.title,
+                channelName: currentMusic.artist || "YouTube",
+                thumbnailUrl: currentMusic.thumbnail,
+              }).catch((error) => console.error("Failed to save recent music:", error));
+            }
           } else if (event.data === YT.PlayerState.PAUSED) {
             musicStore.setPlayingStatus(false);
             stopProgressInterval();
           } else if (event.data === YT.PlayerState.ENDED) {
-            // Pastikan video kembali ke awal dan diputar lagi.
-            event.target.seekTo(0, true);
-            event.target.playVideo();
+            if (!isLiveStream.value) {
+              musicStore.updateProgress(0, duration.value);
+              event.target.seekTo(0, true);
+              event.target.playVideo();
+              musicStore.setPlayingStatus(true);
+            } else {
+              musicStore.setPlayingStatus(false);
+              stopProgressInterval();
+            }
           }
         },
 
@@ -391,6 +424,18 @@ watch(
 );
 
 watch(
+  youtubeFrame,
+  (frame, _previousFrame, onCleanup) => {
+    if (!frame) return;
+
+    const observer = new ResizeObserver(resizeYouTubePlayer);
+    observer.observe(frame);
+    onCleanup(() => observer.disconnect());
+  },
+  { flush: "post" },
+);
+
+watch(
   () => musicStore.isPlaying,
   (isPlaying) => {
     if (isYouTubeMusic.value && youtubePlayer) {
@@ -423,7 +468,53 @@ onBeforeUnmount(() => {
 });
 </script>
 <template>
-  <section class="global-music-card">
+  <section class="global-music-card" :class="{ 'mobile-expanded': isExpanded }">
+    <div class="mobile-mini-player">
+      <button
+        class="mini-track"
+        type="button"
+        @click="isExpanded = true"
+        aria-label="Open full music player"
+      >
+        <img
+          v-if="currentMusic?.thumbnail"
+          :src="currentMusic.thumbnail"
+          alt=""
+        />
+        <span v-else class="mini-placeholder">♫</span>
+        <span class="mini-track-copy">
+          <strong>{{ currentMusic?.title || "No music selected" }}</strong>
+          <small>{{ currentMusic?.artist || "Choose music on Music" }}</small>
+        </span>
+      </button>
+      <button
+        v-if="currentMusic"
+        class="mini-play"
+        type="button"
+        @click="togglePlayback"
+        :aria-label="musicStore.isPlaying ? 'Pause music' : 'Resume music'"
+      >
+        {{ musicStore.isPlaying ? "Ⅱ" : "▶" }}
+      </button>
+      <button
+        class="mini-expand"
+        type="button"
+        @click="isExpanded = true"
+        aria-label="Open full music player"
+      >
+        ⌃
+      </button>
+      <span class="mini-progress"
+        ><i :style="{ width: `${progress}%` }"></i
+      ></span>
+    </div>
+    <button
+      class="mobile-close-player"
+      type="button"
+      @click="isExpanded = false"
+    >
+      Close player
+    </button>
     <div class="music-heading">
       <div>
         <p class="eyebrow">FOCUSFLOW PLAYER</p>
@@ -465,7 +556,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div v-if="isYouTubeMusic" class="youtube-player">
+      <div v-if="isYouTubeMusic" ref="youtubeFrame" class="youtube-player">
         <div ref="youtubeContainer"></div>
       </div>
 
@@ -534,6 +625,14 @@ onBeforeUnmount(() => {
 
       <button class="stop-button" @click="stopMusic">Stop Music</button>
     </template>
+    <button
+      class="sync-toggle"
+      type="button"
+      :aria-pressed="musicStore.syncWithTimer"
+      @click="musicStore.setSyncWithTimer(!musicStore.syncWithTimer)"
+    >
+      Timer sync: {{ musicStore.syncWithTimer ? "On" : "Off" }}
+    </button>
   </section>
 </template>
 
@@ -546,12 +645,22 @@ onBeforeUnmount(() => {
   color: var(--text-main);
 }
 
+.mobile-mini-player,
+.mobile-close-player {
+  display: none;
+}
+
 .music-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 8px;
+  row-gap: 7px;
   margin-bottom: 16px;
+}
+
+.music-heading > div:first-child {
+  min-width: 0;
 }
 
 .eyebrow {
@@ -567,7 +676,29 @@ onBeforeUnmount(() => {
   font-size: 16px;
 }
 
+.sync-toggle {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--bg-soft);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .playing-indicator {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  white-space: nowrap;
   padding: 5px 8px;
   border-radius: 20px;
   background: var(--bg-accent);
@@ -641,14 +772,17 @@ onBeforeUnmount(() => {
 
 .youtube-player {
   position: relative;
+  display: block;
   width: 100%;
+  min-width: 0;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 12px;
   background: var(--bg-card);
 }
 
-.youtube-player > div {
+.youtube-player > div,
+.youtube-player > iframe {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -663,6 +797,7 @@ onBeforeUnmount(() => {
   width: 100% !important;
   height: 100% !important;
   max-width: 100%;
+  box-sizing: border-box;
   border: 0;
   border-radius: 12px;
 }
@@ -716,7 +851,7 @@ onBeforeUnmount(() => {
 .play-button {
   margin-top: 12px;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
 }
 
 .stop-button {
@@ -795,6 +930,136 @@ onBeforeUnmount(() => {
 
   100% {
     transform: translateX(-100%);
+  }
+}
+
+@media (max-width: 600px) {
+  .global-music-card:not(.mobile-expanded) {
+    position: fixed;
+    z-index: 1050;
+    right: 10px;
+    bottom: calc(66px + env(safe-area-inset-bottom));
+    left: 10px;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 62px;
+    padding: 8px 10px 10px;
+    border-radius: 14px;
+    box-shadow: 0 5px 20px var(--shadow-color);
+  }
+  .mobile-mini-player {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+  }
+  .mini-track {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    gap: 9px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-main);
+    text-align: left;
+  }
+  .mini-track img,
+  .mini-placeholder {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    border-radius: 8px;
+    object-fit: cover;
+  }
+  .mini-placeholder {
+    display: grid;
+    place-items: center;
+    background: var(--bg-accent);
+    color: var(--accent-color);
+  }
+  .mini-track-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .mini-track-copy strong,
+  .mini-track-copy small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mini-track-copy strong {
+    font-size: 11px;
+  }
+  .mini-track-copy small {
+    color: var(--text-muted);
+    font-size: 9px;
+  }
+  .mini-play,
+  .mini-expand {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: var(--bg-soft);
+    color: var(--text-main);
+  }
+  .mini-play {
+    background: var(--accent-color);
+    color: var(--accent-contrast);
+  }
+  .mini-progress {
+    position: absolute;
+    right: 12px;
+    bottom: 5px;
+    left: 12px;
+    height: 2px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--border-color);
+  }
+  .mini-progress i {
+    display: block;
+    height: 100%;
+    background: var(--accent-color);
+  }
+  .mobile-close-player {
+    display: none;
+  }
+  .global-music-card:not(.mobile-expanded) > :not(.mobile-mini-player) {
+    display: none;
+  }
+  .global-music-card.mobile-expanded {
+    position: fixed;
+    z-index: 1201;
+    inset: 0;
+    display: block;
+    overflow-y: auto;
+    padding: calc(20px + env(safe-area-inset-top)) 16px
+      calc(20px + env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    background: var(--bg-main);
+  }
+  .mobile-expanded .mobile-mini-player {
+    display: none;
+  }
+  .mobile-expanded .mobile-close-player {
+    display: block;
+    margin: 0 0 14px auto;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    background: var(--bg-card);
+    color: var(--text-main);
   }
 }
 </style>

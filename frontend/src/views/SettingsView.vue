@@ -53,6 +53,12 @@ const pomodoroSettings = ref<PomodoroSettings>({
   longBreakDuration: 15,
   sessionsBeforeLongBreak: 4,
 });
+const savedCustomSettings = ref<Omit<PomodoroSettings, "timerPreset">>({
+  focusDuration: 25,
+  shortBreakDuration: 5,
+  longBreakDuration: 15,
+  sessionsBeforeLongBreak: 4,
+});
 
 const presetConfigurations: Record<
   Exclude<TimerPreset, "Custom">,
@@ -91,12 +97,20 @@ const loadSettings = async () => {
     theme.value = themeResponse.data.theme;
     applyTheme(theme.value);
 
+    const loadedSettings = pomodoroResponse.data;
+    const customSettings = loadedSettings.customSettings ?? loadedSettings;
+    const timerPreset = loadedSettings.timerPreset as TimerPreset;
+    savedCustomSettings.value = {
+      focusDuration: customSettings.focusDuration,
+      shortBreakDuration: customSettings.shortBreakDuration,
+      longBreakDuration: customSettings.longBreakDuration,
+      sessionsBeforeLongBreak: customSettings.sessionsBeforeLongBreak,
+    };
     pomodoroSettings.value = {
-      timerPreset: pomodoroResponse.data.timerPreset,
-      focusDuration: pomodoroResponse.data.focusDuration,
-      shortBreakDuration: pomodoroResponse.data.shortBreakDuration,
-      longBreakDuration: pomodoroResponse.data.longBreakDuration,
-      sessionsBeforeLongBreak: pomodoroResponse.data.sessionsBeforeLongBreak,
+      timerPreset,
+      ...(timerPreset === "Custom"
+        ? savedCustomSettings.value
+        : presetConfigurations[timerPreset]),
     };
   } catch (error) {
     console.error("Failed to load settings:", error);
@@ -107,11 +121,23 @@ const loadSettings = async () => {
 };
 
 const selectPreset = (preset: TimerPreset) => {
+  if (pomodoroSettings.value.timerPreset === "Custom") {
+    savedCustomSettings.value = {
+      focusDuration: pomodoroSettings.value.focusDuration,
+      shortBreakDuration: pomodoroSettings.value.shortBreakDuration,
+      longBreakDuration: pomodoroSettings.value.longBreakDuration,
+      sessionsBeforeLongBreak: pomodoroSettings.value.sessionsBeforeLongBreak,
+    };
+  }
+
   pomodoroSettings.value.timerPreset = preset;
 
-  if (preset !== "Custom") {
-    Object.assign(pomodoroSettings.value, presetConfigurations[preset]);
-  }
+  Object.assign(
+    pomodoroSettings.value,
+    preset === "Custom"
+      ? savedCustomSettings.value
+      : presetConfigurations[preset],
+  );
 };
 
 const savePomodoroSettings = async () => {
@@ -159,13 +185,27 @@ const savePomodoroSettings = async () => {
   savingPomodoro.value = true;
 
   try {
-    await api.patch("/pomodoro/settings", {
-      timerPreset: settings.timerPreset,
-      focusDuration: settings.focusDuration,
-      shortBreakDuration: settings.shortBreakDuration,
-      longBreakDuration: settings.longBreakDuration,
-      sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
-    });
+    const payload =
+      settings.timerPreset === "Custom"
+        ? {
+            timerPreset: settings.timerPreset,
+            focusDuration: settings.focusDuration,
+            shortBreakDuration: settings.shortBreakDuration,
+            longBreakDuration: settings.longBreakDuration,
+            sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
+          }
+        : { timerPreset: settings.timerPreset };
+
+    await api.patch("/pomodoro/settings", payload);
+
+    if (settings.timerPreset === "Custom") {
+      savedCustomSettings.value = {
+        focusDuration: settings.focusDuration,
+        shortBreakDuration: settings.shortBreakDuration,
+        longBreakDuration: settings.longBreakDuration,
+        sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
+      };
+    }
 
     successMessage.value = "Pomodoro settings saved successfully.";
   } catch (error: any) {
@@ -463,7 +503,10 @@ onMounted(() => {
                   pomodoroSettings.sessionsBeforeLongBreak - 1,
                 )
               "
-              :disabled="pomodoroSettings.sessionsBeforeLongBreak <= 1"
+              :disabled="
+                pomodoroSettings.timerPreset !== 'Custom' ||
+                pomodoroSettings.sessionsBeforeLongBreak <= 1
+              "
             >
               −
             </button>
@@ -480,7 +523,10 @@ onMounted(() => {
                   pomodoroSettings.sessionsBeforeLongBreak + 1,
                 )
               "
-              :disabled="pomodoroSettings.sessionsBeforeLongBreak >= 10"
+              :disabled="
+                pomodoroSettings.timerPreset !== 'Custom' ||
+                pomodoroSettings.sessionsBeforeLongBreak >= 10
+              "
             >
               +
             </button>
@@ -1022,12 +1068,12 @@ onMounted(() => {
 }
 
 .light-preview {
-  background: #f7f5f1;
+  background: #faf9f6;
 }
 
 .light-preview span:first-child {
   width: 20%;
-  background: #e9dfd6;
+  background: #faf6f2;
 }
 
 .light-preview span:nth-child(2) {
@@ -1037,26 +1083,26 @@ onMounted(() => {
 
 .light-preview span:last-child {
   flex: 1;
-  background: #f1e3dc;
+  background: #fff0ed;
 }
 
 .dark-preview {
-  background: #282936;
+  background: #20212b;
 }
 
 .dark-preview span:first-child {
   width: 20%;
-  background: #3c3e50;
+  background: #30313e;
 }
 
 .dark-preview span:nth-child(2) {
   width: 45%;
-  background: #444658;
+  background: #292a36;
 }
 
 .dark-preview span:last-child {
   flex: 1;
-  background: #55576a;
+  background: #40313a;
 }
 
 .message,

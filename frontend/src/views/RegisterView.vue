@@ -113,42 +113,9 @@ async function handleRegister() {
 <template>
   <main class="auth-page">
     <div class="auth-card">
-      <!-- LEFT PANEL -->
-      <section class="auth-decoration">
-        <div class="brand">
-          <span class="brand-icon">✓</span>
-          <span>FocusFlow</span>
-        </div>
-
-        <div class="decoration-content">
-          <span class="eyebrow">START YOUR JOURNEY</span>
-
-          <h1>
-            A fresh start
-            <span>begins here.</span>
-          </h1>
-
-          <p>
-            Build better habits, organize your daily activities, and make time
-            for what matters.
-          </p>
-
-          <div class="quote-card">
-            <span class="quote-icon">✦</span>
-            <p>"The secret of getting ahead is getting started."</p>
-            <small>— Mark Twain</small>
-          </div>
-        </div>
-
-        <div class="decoration-footer">
-          Create your own productivity journey. ✨
-        </div>
-      </section>
-
-      <!-- REGISTER FORM -->
       <section class="auth-form-section">
         <div class="auth-form">
-          <div class="mobile-brand">
+          <div class="auth-brand">
             <span class="brand-icon">✓</span>
             FocusFlow
           </div>
@@ -171,6 +138,7 @@ async function handleRegister() {
                 type="text"
                 placeholder="Enter your full name"
                 autocomplete="name"
+                autofocus
                 maxlength="100"
                 required
               />
@@ -272,32 +240,16 @@ async function handleRegister() {
 
 .auth-card {
   width: 100%;
-  max-width: 1020px;
+  max-width: 520px;
   min-height: 680px;
-  display: grid;
-  grid-template-columns: 0.9fr 1.1fr;
+  display: flex;
+  justify-content: center;
+  align-items: center;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 22px;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(90, 70, 55, 0.08);
-}
-
-.auth-decoration {
-  padding: 42px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  background: linear-gradient(145deg, #f8e9e3, #fdf3ed);
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #554b45;
-  font-size: 21px;
-  font-weight: 800;
+  box-shadow: 0 20px 60px var(--shadow-color);
 }
 
 .brand-icon {
@@ -308,74 +260,21 @@ async function handleRegister() {
   align-items: center;
   justify-content: center;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
   font-size: 22px;
   font-weight: 700;
 }
 
-.decoration-content {
-  max-width: 350px;
-}
-
 .eyebrow {
-  color: #9d584e;
+  color: var(--accent-color);
   font-size: 10px;
   letter-spacing: 1.8px;
   font-weight: 800;
 }
 
-.decoration-content h1 {
-  color: #48403a;
-  font-size: 43px;
-  line-height: 1.2;
-  letter-spacing: -1.5px;
-  margin: 18px 0;
-}
-
-.decoration-content h1 span {
-  display: block;
-  color: #a45e53;
-}
-
-.decoration-content > p {
-  color: #6f665f;
-  font-size: 13px;
-  line-height: 1.9;
-}
-
-.quote-card {
-  margin-top: 40px;
-  padding: 22px;
-  border-radius: 15px;
-  background: rgba(255, 255, 255, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-}
-
-.quote-icon {
-  color: #a45e53;
-  font-size: 23px;
-}
-
-.quote-card p {
-  color: #64564e;
-  font-size: 12px;
-  line-height: 1.8;
-  margin: 10px 0;
-  font-style: italic;
-}
-
-.quote-card small {
-  color: #786a60;
-  font-size: 10px;
-}
-
-.decoration-footer {
-  color: #786a60;
-  font-size: 11px;
-}
-
 .auth-form-section {
-  padding: 40px 55px;
+  width: 100%;
+  padding: 40px 80px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -387,8 +286,14 @@ async function handleRegister() {
   max-width: 360px;
 }
 
-.mobile-brand {
-  display: none;
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-main);
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 35px;
 }
 
 .auth-form h2 {
@@ -424,7 +329,7 @@ async function handleRegister() {
   border-radius: 10px;
   padding: 0 14px;
   outline: none;
-  background: var(--input-bg);
+  background: var(--bg-soft);
   color: var(--text-main);
   font-size: 12px;
   transition: 0.2s;
@@ -432,7 +337,7 @@ async function handleRegister() {
 
 .form-group input:focus {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px rgba(223, 155, 141, 0.13);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 14%, transparent);
 }
 
 .form-group input::placeholder {
@@ -476,13 +381,13 @@ async function handleRegister() {
 }
 
 .error-message {
-  color: #b94d4d;
-  background: #fff0ed;
+  color: var(--text-main);
+  background: var(--bg-accent);
 }
 
 .success-message {
-  color: #3f7151;
-  background: #eaf6ee;
+  color: var(--text-secondary);
+  background: var(--bg-soft);
 }
 
 .submit-button {
@@ -492,7 +397,7 @@ async function handleRegister() {
   border: none;
   border-radius: 10px;
   background: var(--accent-color);
-  color: white;
+  color: var(--accent-contrast);
   font-size: 13px;
   font-weight: 700;
   display: flex;
@@ -503,7 +408,7 @@ async function handleRegister() {
 }
 
 .submit-button:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: var(--accent-color);
   transform: translateY(-2px);
 }
 
@@ -552,22 +457,8 @@ async function handleRegister() {
     display: block;
   }
 
-  .auth-decoration {
-    display: none;
-  }
-
   .auth-form-section {
     padding: 35px 27px;
-  }
-
-  .mobile-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    color: var(--text-main);
-    font-weight: 800;
-    font-size: 20px;
-    margin-bottom: 35px;
   }
 
   .auth-form h2 {

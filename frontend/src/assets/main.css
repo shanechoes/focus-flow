@@ -25,6 +25,23 @@
   --accent-color: #ad665b;
   --accent-hover: #9d584e;
 
+  --accent-contrast: #ffffff;
+  --success-color: #4f7655;
+  --success-bg: #edf5ec;
+  --warning-color: #8a641e;
+  --warning-bg: #fbf3df;
+  --danger-color: #a44f47;
+  --danger-bg: #fff0ed;
+  --info-color: #6e5a92;
+  --info-bg: #f1edf8;
+  --role-member-color: #9d6943;
+  --role-member-bg: #fdf1e5;
+  --role-supervisor-color: #6e5a92;
+  --role-supervisor-bg: #f1edf8;
+  --role-admin-color: #4f7655;
+  --role-admin-bg: #edf5ec;
+  --shadow-color: rgba(55, 53, 47, 0.08);
+
   --input-bg: #ffffff;
 }
 
@@ -44,6 +61,23 @@
   --border-color: #3b3c49;
   --accent-color: #df9b8d;
   --accent-hover: #e9aa9d;
+
+  --accent-contrast: #292a36;
+  --success-color: #a7d6b0;
+  --success-bg: #26382f;
+  --warning-color: #e7c27e;
+  --warning-bg: #3b3426;
+  --danger-color: #eca5a5;
+  --danger-bg: #402b31;
+  --info-color: #c3b0e5;
+  --info-bg: #302d3d;
+  --role-member-color: #e7c27e;
+  --role-member-bg: #3b3426;
+  --role-supervisor-color: #c3b0e5;
+  --role-supervisor-bg: #302d3d;
+  --role-admin-color: #a7d6b0;
+  --role-admin-bg: #26382f;
+  --shadow-color: rgba(0, 0, 0, 0.24);
 
   --input-bg: #30313e;
 }

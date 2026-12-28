@@ -2,8 +2,12 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import { existsSync, unlinkSync } from 'fs';
+import { extname, resolve } from 'path';
 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -17,21 +21,25 @@ import {
   SessionStatus,
   SessionType,
 } from '../entities/pomodoro-session.entity';
-import { UserRole } from '../entities/user.entity';
+import { User, UserRole } from '../entities/user.entity';
 import { UsersService } from '../users/users.service';
 
 import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { GetTasksQueryDto } from './dto/get-tasks-query.dto';
+import { TaskNotificationService } from './task-notification.service';
 
 @Injectable()
 export class TasksService {
+  private readonly logger = new Logger(TasksService.name);
+
   constructor(
     @InjectRepository(Task)
     private readonly taskRepository: Repository<Task>,
     @InjectRepository(PomodoroSession)
     private readonly sessionRepository: Repository<PomodoroSession>,
     private readonly usersService: UsersService,
+    private readonly taskNotificationService: TaskNotificationService,
   ) {}
 
   // 1. Mengambil daftar tugas
@@ -48,6 +56,14 @@ export class TasksService {
           : 'task.user_id = :userId',
         { userId },
       );
+
+    query
+      .leftJoin('task.notificationSupervisors', 'notificationSupervisor')
+      .addSelect([
+        'notificationSupervisor.id',
+        'notificationSupervisor.name',
+        'notificationSupervisor.email',
+      ]);
 
     if (role === UserRole.SUPERVISOR) {
       query
@@ -140,7 +156,12 @@ export class TasksService {
   }
 
   // 2. Mengambil detail tugas
-  async findOne(id: number, userId: number, role: UserRole) {
+  async findOne(
+    id: number,
+    userId: number,
+    role: UserRole,
+    includeNotificationSupervisors = false,
+  ) {
     const task = await this.taskRepository.findOne({
       where: {
         id,
@@ -148,6 +169,9 @@ export class TasksService {
           ? { supervisorId: userId }
           : { userId }),
       },
+      relations: includeNotificationSupervisors
+        ? { notificationSupervisors: true }
+        : undefined,
     });
 
     if (!task) {
@@ -159,13 +183,112 @@ export class TasksService {
     return task;
   }
 
+  async getImage(id: number, userId: number, role: UserRole) {
+    const task = await this.findOne(id, userId, role);
+
+    if (!task.imagePath) {
+      throw new NotFoundException('Gambar tugas tidak ditemukan.');
+    }
+
+    const uploadDirectory = resolve(process.cwd(), 'uploads', 'tasks');
+    const filePath = resolve(process.cwd(), task.imagePath);
+
+    if (
+      !filePath.startsWith(uploadDirectory + '\\') &&
+      !filePath.startsWith(uploadDirectory + '/')
+    ) {
+      throw new NotFoundException('Lokasi gambar tugas tidak valid.');
+    }
+
+    if (!existsSync(filePath)) {
+      throw new NotFoundException('File gambar tugas tidak ditemukan.');
+    }
+
+    const extension = extname(filePath).toLowerCase();
+    const contentTypes: Record<string, string> = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+    };
+
+    return {
+      filePath,
+      contentType: contentTypes[extension] ?? 'application/octet-stream',
+    };
+  }
+
+  async updateImage(
+    id: number,
+    userId: number,
+    role: UserRole,
+    file: Express.Multer.File,
+  ) {
+    let task: Task;
+    try {
+      task = await this.findOne(id, userId, role);
+    } catch (error) {
+      if (existsSync(file.path)) {
+        unlinkSync(file.path);
+      }
+
+      throw error;
+    }
+
+    const oldImage = task.imagePath;
+    task.imagePath = `uploads/tasks/${file.filename}`;
+
+    let updatedTask: Task;
+    try {
+      updatedTask = await this.taskRepository.save(task);
+    } catch (error) {
+      if (existsSync(file.path)) {
+        unlinkSync(file.path);
+      }
+
+      throw error;
+    }
+
+    if (oldImage) {
+      this.removeTaskImageFile(oldImage);
+    }
+
+    return {
+      message: 'Gambar tugas berhasil diperbarui.',
+      imagePath: updatedTask.imagePath,
+    };
+  }
+
+  private removeTaskImageFile(imagePath: string) {
+    const uploadDirectory = resolve(process.cwd(), 'uploads', 'tasks');
+    const filePath = resolve(process.cwd(), imagePath);
+
+    if (
+      (filePath.startsWith(uploadDirectory + '\\') ||
+        filePath.startsWith(uploadDirectory + '/')) &&
+      existsSync(filePath)
+    ) {
+      unlinkSync(filePath);
+    }
+  }
+
   // 3. Membuat tugas
   async create(
     createTaskDto: CreateTaskDto,
     userId: number,
     role: UserRole,
   ) {
-    const { assigneeId, ...taskFields } = createTaskDto;
+    const { assigneeId, supervisorIds, ...taskFields } = createTaskDto;
+    if (supervisorIds !== undefined && role !== UserRole.MEMBER) {
+      throw new ForbiddenException(
+        'Hanya anggota yang dapat memilih penerima notifikasi tugas.',
+      );
+    }
+
+    const notificationSupervisors =
+      role === UserRole.MEMBER
+        ? await this.resolveNotificationSupervisors(supervisorIds)
+        : [];
     let task: Task;
 
     if (role === UserRole.SUPERVISOR) {
@@ -188,6 +311,7 @@ export class TasksService {
         userId: assignee.id,
         supervisorId: userId,
         supervisorEmail: taskFields.supervisorEmail ?? supervisor.email,
+        notificationSupervisors,
       });
     } else {
       if (assigneeId !== undefined) {
@@ -200,6 +324,7 @@ export class TasksService {
         ...taskFields,
         userId,
         supervisorId: null,
+        notificationSupervisors,
       });
     }
 
@@ -215,7 +340,18 @@ export class TasksService {
   ) {
     const task = await this.findOne(id, userId, role);
 
-    const { assigneeId, ...taskFields } = updateTaskDto;
+    const { assigneeId, supervisorIds, ...taskFields } = updateTaskDto;
+    if (supervisorIds !== undefined) {
+      if (role !== UserRole.MEMBER) {
+        throw new ForbiddenException(
+          'Hanya anggota yang dapat memilih penerima notifikasi tugas.',
+        );
+      }
+
+      task.notificationSupervisors =
+        await this.resolveNotificationSupervisors(supervisorIds);
+    }
+
     if (assigneeId !== undefined) {
       if (role !== UserRole.SUPERVISOR) {
         throw new ForbiddenException(
@@ -236,6 +372,32 @@ export class TasksService {
     return this.taskRepository.save(task);
   }
 
+  private async resolveNotificationSupervisors(
+    supervisorIds?: number[],
+  ): Promise<User[]> {
+    if (!supervisorIds?.length) {
+      return [];
+    }
+
+    const supervisors = await Promise.all(
+      supervisorIds.map((supervisorId) =>
+        this.usersService.findById(supervisorId),
+      ),
+    );
+    if (
+      supervisors.some(
+        (supervisor) =>
+          !supervisor || supervisor.role !== UserRole.SUPERVISOR,
+      )
+    ) {
+      throw new BadRequestException(
+        'Satu atau beberapa akun Supervisor yang dipilih tidak valid.',
+      );
+    }
+
+    return supervisors.filter((supervisor): supervisor is User => !!supervisor);
+  }
+
   // 5. Menyelesaikan tugas
   async complete(
     id: number,
@@ -246,11 +408,49 @@ export class TasksService {
       throw new ForbiddenException('Atasan tidak dapat menyelesaikan tugas anggota.');
     }
 
-    const task = await this.findOne(id, userId, role);
+    const task = await this.findOne(id, userId, role, true);
+    const shouldNotifySupervisor =
+      role === UserRole.MEMBER &&
+      task.status !== TaskStatus.COMPLETED &&
+      Boolean(
+        task.supervisorEmail || task.notificationSupervisors?.length,
+      );
+    let employeeEmail: string | null = null;
+
+    if (shouldNotifySupervisor) {
+      const employee = await this.usersService.findById(userId);
+      if (!employee?.email) {
+        throw new NotFoundException('Email anggota tidak ditemukan.');
+      }
+      employeeEmail = employee.email;
+    }
+
     task.status = TaskStatus.COMPLETED;
     task.completedAt = new Date();
 
-    return this.taskRepository.save(task);
+    const completedTask = await this.taskRepository.save(task);
+
+    if (
+      employeeEmail &&
+      (task.supervisorEmail || task.notificationSupervisors?.length)
+    ) {
+      try {
+        await this.taskNotificationService.sendTaskCompletedNotification(
+          completedTask,
+          employeeEmail,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Gagal mengirim notifikasi penyelesaian tugas #${task.id}.`,
+          error instanceof Error ? error.stack : undefined,
+        );
+        throw new ServiceUnavailableException(
+          'Tugas berhasil diselesaikan, tetapi email notifikasi gagal dikirim. Hubungi atasan secara langsung.',
+        );
+      }
+    }
+
+    return completedTask;
   }
 
   // 6. Memulai tugas
@@ -292,6 +492,9 @@ export class TasksService {
     const task = await this.findOne(id, userId, role);
 
     await this.taskRepository.remove(task);
+    if (task.imagePath) {
+      this.removeTaskImageFile(task.imagePath);
+    }
 
     return {
       message: 'Tugas berhasil dihapus',

@@ -1,4 +1,15 @@
 import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiParam,
+  ApiProduces,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import {
   Controller,
   Get,
   Post,
@@ -39,30 +50,114 @@ interface AuthenticatedRequest {
   };
 }
 
+@ApiTags('users')
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  @ApiOperation({
+    summary: 'Menghitung jumlah akun pengguna',
+    description: 'Endpoint GET /users/count.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Jumlah akun terdaftar.',
+    schema: { type: 'integer', example: 42 },
+  })
   @Get('count')
   async getUserCount(): Promise<number> {
     return this.usersService.getUserCount();
   }
 
+  @ApiOperation({
+    summary: 'Melihat anggota tim yang dapat ditugaskan',
+    description: 'Endpoint GET /users/team-members.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Melihat anggota tim yang dapat ditugaskan berhasil.',
+  })
   @Get('team-members')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.SUPERVISOR)
   async getTeamMembers() {
     return this.usersService.findMembers();
   }
 
+  @ApiOperation({
+    summary: 'Melihat daftar akun Supervisor',
+    description: 'Endpoint GET /users/supervisors.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Melihat daftar akun Supervisor berhasil.',
+  })
+  @Get('supervisors')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  async getSupervisors() {
+    return this.usersService.findSupervisors();
+  }
+
+  @ApiOperation({
+    summary: 'Admin melihat daftar pengguna',
+    description: 'Endpoint GET /users/admin/users.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Admin melihat daftar pengguna berhasil.',
+  })
   @Get('admin/users')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   async listUsers() {
     return this.usersService.listUsers();
   }
 
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Admin mengunduh foto profil pengguna',
+    description: 'Endpoint GET /users/admin/users/:id/photo.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Admin mengunduh foto profil pengguna berhasil.',
+  })
+  @Get('admin/users/:id/photo')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  async getUserProfilePhoto(@Param('id', ParseIntPipe) userId: number) {
+    const result = await this.usersService.getProfilePhoto(userId);
+
+    return new StreamableFile(createReadStream(result.filePath), {
+      type: result.contentType,
+    });
+  }
+
+  @ApiParam({
+    name: 'id',
+    description: 'ID numerik sumber daya.',
+    type: Number,
+    example: 1,
+  })
+  @ApiOperation({
+    summary: 'Admin mengubah peran pengguna',
+    description: 'Endpoint PATCH /users/admin/users/:id/role.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Admin mengubah peran pengguna berhasil.',
+  })
   @Patch('admin/users/:id/role')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   async updateUserRole(
@@ -77,18 +172,41 @@ export class UsersController {
     );
   }
 
+  @ApiOperation({
+    summary: 'Mendaftarkan akun baru',
+    description: 'Endpoint POST /users/register.',
+  })
+  @ApiResponse({ status: 201, description: 'Mendaftarkan akun baru berhasil.' })
   @Post('register')
   async register(@Body() createUserDto: CreateUserDto) {
     return this.usersService.register(createUserDto);
   }
 
+  @ApiOperation({
+    summary: 'Melihat profil akun sendiri',
+    description: 'Endpoint GET /users/profile.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Melihat profil akun sendiri berhasil.',
+  })
   @Get('profile')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   async getProfile(@Req() req: AuthenticatedRequest) {
     return this.usersService.getProfile(req.user.userId);
   }
 
+  @ApiOperation({
+    summary: 'Memperbarui nama dan email profil',
+    description: 'Endpoint PATCH /users/profile.',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Memperbarui nama dan email profil berhasil.',
+  })
   @Patch('profile')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   async updateProfile(
     @Req() req: AuthenticatedRequest,
@@ -101,7 +219,13 @@ export class UsersController {
     );
   }
 
+  @ApiOperation({
+    summary: 'Mengubah password akun',
+    description: 'Endpoint PATCH /users/profile/password.',
+  })
+  @ApiResponse({ status: 200, description: 'Mengubah password akun berhasil.' })
   @Patch('profile/password')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   async updatePassword(
     @Req() req: AuthenticatedRequest,
@@ -115,17 +239,30 @@ export class UsersController {
   }
 
   // Upload atau ganti foto profil
+  @ApiOperation({
+    summary: 'Mengunggah atau mengganti foto profil',
+    description: 'Endpoint POST /users/profile/photo.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiResponse({
+    status: 201,
+    description: 'Berhasil menjalankan operasi endpoint.',
+  })
   @Post('profile/photo')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({
         destination: (req, file, callback) => {
-          const directory = join(
-            process.cwd(),
-            'uploads',
-            'profile',
-          );
+          const directory = join(process.cwd(), 'uploads', 'profile');
 
           mkdirSync(directory, { recursive: true });
           callback(null, directory);
@@ -144,18 +281,9 @@ export class UsersController {
       fileFilter: (req, file, callback) => {
         const extension = extname(file.originalname).toLowerCase();
 
-        const allowedExtensions = [
-          '.jpg',
-          '.jpeg',
-          '.png',
-          '.webp',
-        ];
+        const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
 
-        const allowedMimeTypes = [
-          'image/jpeg',
-          'image/png',
-          'image/webp',
-        ];
+        const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
         if (
           !allowedExtensions.includes(extension) ||
@@ -181,27 +309,27 @@ export class UsersController {
       throw new BadRequestException('Pilih file foto terlebih dahulu.');
     }
 
-    return this.usersService.updateProfilePhoto(
-      req.user.userId,
-      file,
-    );
+    return this.usersService.updateProfilePhoto(req.user.userId, file);
   }
 
   // Mengambil file foto profil
+  @ApiOperation({
+    summary: 'Mengunduh foto profil sendiri',
+    description: 'Endpoint GET /users/profile/photo.',
+  })
+  @ApiProduces('image/jpeg', 'image/png', 'image/webp')
+  @ApiResponse({
+    status: 200,
+    description: 'Berhasil mengambil data dari endpoint.',
+  })
   @Get('profile/photo')
+  @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
-  async getProfilePhoto(
-    @Req() req: AuthenticatedRequest,
-  ) {
-    const result = await this.usersService.getProfilePhoto(
-      req.user.userId,
-    );
+  async getProfilePhoto(@Req() req: AuthenticatedRequest) {
+    const result = await this.usersService.getProfilePhoto(req.user.userId);
 
-    return new StreamableFile(
-      createReadStream(result.filePath),
-      {
-        type: result.contentType,
-      },
-    );
+    return new StreamableFile(createReadStream(result.filePath), {
+      type: result.contentType,
+    });
   }
 }

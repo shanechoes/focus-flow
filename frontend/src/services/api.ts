@@ -27,4 +27,18 @@ api.interceptors.request.use(
   },
 );
 
+// Menangani error 401 Unauthorized secara global
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const isLoginRequest = error.config?.url?.includes('/auth/login');
+
+    if (error.response?.status === 401 && !isLoginRequest) {
+      window.dispatchEvent(new Event('auth:unauthorized'));
+    }
+
+    return Promise.reject(error);
+  },
+);
+
 export default api;

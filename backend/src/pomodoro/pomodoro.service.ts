@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In } from 'typeorm';
+import { Repository, In, LessThan } from 'typeorm';
 
 import {
   PomodoroSession,
@@ -99,13 +99,26 @@ export class PomodoroService {
 
   async getSettings(userId: number) {
     const settings = await this.getOrCreateSettings(userId);
+    const preset =
+      settings.timerPreset === TimerPreset.CUSTOM
+        ? undefined
+        : this.presets[settings.timerPreset];
 
     return {
       timerPreset: settings.timerPreset,
-      focusDuration: settings.focusDuration,
-      shortBreakDuration: settings.shortBreakDuration,
-      longBreakDuration: settings.longBreakDuration,
-      sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
+      focusDuration: preset?.focusDuration ?? settings.focusDuration,
+      shortBreakDuration:
+        preset?.shortBreakDuration ?? settings.shortBreakDuration,
+      longBreakDuration:
+        preset?.longBreakDuration ?? settings.longBreakDuration,
+      sessionsBeforeLongBreak:
+        preset?.sessionsBeforeLongBreak ?? settings.sessionsBeforeLongBreak,
+      customSettings: {
+        focusDuration: settings.focusDuration,
+        shortBreakDuration: settings.shortBreakDuration,
+        longBreakDuration: settings.longBreakDuration,
+        sessionsBeforeLongBreak: settings.sessionsBeforeLongBreak,
+      },
     };
   }
 
@@ -127,15 +140,6 @@ export class PomodoroService {
 
     if (dto.timerPreset) {
       settings.timerPreset = dto.timerPreset;
-
-      const preset = this.presets[dto.timerPreset];
-
-      if (preset) {
-        settings.focusDuration = preset.focusDuration;
-        settings.shortBreakDuration = preset.shortBreakDuration;
-        settings.longBreakDuration = preset.longBreakDuration;
-        settings.sessionsBeforeLongBreak = preset.sessionsBeforeLongBreak;
-      }
     }
 
     if (dto.focusDuration !== undefined) {
@@ -194,19 +198,23 @@ export class PomodoroService {
   }
 
   private getDuration(sessionType: SessionType, settings: UserSetting): number {
+    const preset =
+      settings.timerPreset === TimerPreset.CUSTOM
+        ? undefined
+        : this.presets[settings.timerPreset];
     let minutes: number;
 
     switch (sessionType) {
       case SessionType.FOCUS:
-        minutes = settings.focusDuration;
+        minutes = preset?.focusDuration ?? settings.focusDuration;
         break;
 
       case SessionType.SHORT_BREAK:
-        minutes = settings.shortBreakDuration;
+        minutes = preset?.shortBreakDuration ?? settings.shortBreakDuration;
         break;
 
       case SessionType.LONG_BREAK:
-        minutes = settings.longBreakDuration;
+        minutes = preset?.longBreakDuration ?? settings.longBreakDuration;
         break;
 
       default:
@@ -244,6 +252,9 @@ export class PomodoroService {
     return {
       ...session,
       remainingSeconds: this.getRemainingSeconds(session),
+      ...(session.sessionType !== SessionType.FOCUS
+        ? { continuationTaskId: await this.getContinuationTaskId(session) }
+        : {}),
     };
   }
 
@@ -416,7 +427,11 @@ export class PomodoroService {
         await this.getCompletedFocusCountSinceLastLongBreak(userId);
 
       nextBreakType =
-        completedFocusCount >= settings.sessionsBeforeLongBreak
+        completedFocusCount >=
+        (settings.timerPreset === TimerPreset.CUSTOM
+          ? settings.sessionsBeforeLongBreak
+          : (this.presets[settings.timerPreset]?.sessionsBeforeLongBreak ??
+            settings.sessionsBeforeLongBreak))
           ? SessionType.LONG_BREAK
           : SessionType.SHORT_BREAK;
     }
@@ -425,6 +440,9 @@ export class PomodoroService {
       message: 'Sesi berhasil diselesaikan.',
       session,
       nextBreakType,
+      ...(session.sessionType !== SessionType.FOCUS
+        ? { continuationTaskId: await this.getContinuationTaskId(session) }
+        : {}),
     };
   }
 
@@ -557,5 +575,26 @@ export class PomodoroService {
     }
 
     return queryBuilder.getCount();
+  }
+
+  private async getContinuationTaskId(
+    breakSession: PomodoroSession,
+  ): Promise<number | null> {
+    const previousSession = await this.sessionRepository.findOne({
+      where: {
+        userId: breakSession.userId,
+        id: LessThan(breakSession.id),
+      },
+      order: { id: 'DESC' },
+    });
+
+    if (
+      previousSession?.sessionType !== SessionType.FOCUS ||
+      previousSession.status !== SessionStatus.COMPLETED
+    ) {
+      return null;
+    }
+
+    return previousSession.taskId;
   }
 }

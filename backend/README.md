@@ -48,8 +48,27 @@ access is a read-only demo and does not create an account or save data.
 ## Task supervisor email field
 
 Apply the SQL migration in `migrations/2026-12-07-add-supervisor-email-to-tasks.sql`
-to the existing MySQL database before restarting the backend. Tasks can store
-the supervisor's email address, but completion notifications are not sent.
+and `migrations/2026-12-11-add-task-notification-supervisors.sql` to the
+existing MySQL database before restarting the backend. Members can choose one
+or more registered Supervisors for a task. When the task is completed,
+FocusFlow emails the selected Supervisors using the SMTP settings below.
+Configure these values in `backend/.env`:
+
+```env
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_USER=your-smtp-user
+SMTP_PASS=your-smtp-password
+SMTP_FROM=FocusFlow <no-reply@example.com>
+SMTP_SECURE=false
+```
+
+`SMTP_FROM` is optional and defaults to `SMTP_USER`. Use the SMTP host, port,
+credentials, and TLS setting provided by your email provider.
+
+## API documentation
+
+After starting the backend, open Swagger UI at http://localhost:3000/api/docs. The OpenAPI JSON is available at http://localhost:3000/api/docs-json. For protected endpoints, use **Authorize** and enter the JWT access token returned by the login endpoint.
 
 ## Compile and run the project
 
@@ -150,3 +169,4 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+

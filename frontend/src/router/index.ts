@@ -146,4 +146,12 @@ router.beforeEach(async (to) => {
   return true;
 });
 
+window.addEventListener("auth:unauthorized", () => {
+  useAuthStore().logout();
+
+  if (router.currentRoute.value.name !== "login") {
+    void router.replace({ name: "login" });
+  }
+});
+
 export default router;

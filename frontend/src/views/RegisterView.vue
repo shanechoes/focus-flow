@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { AxiosError } from "axios";
@@ -117,7 +117,7 @@ async function handleRegister() {
         <div class="auth-form">
           <div class="auth-brand">
             <span class="brand-icon">✓</span>
-            FocusFlow
+            VeloTask
           </div>
 
           <span class="eyebrow">GET STARTED</span>
@@ -125,7 +125,7 @@ async function handleRegister() {
           <h2>Create your account</h2>
 
           <p class="form-description">
-            Join FocusFlow and start organizing your day.
+            Join VeloTask and start organizing your day.
           </p>
 
           <form @submit.prevent="handleRegister">
@@ -218,7 +218,7 @@ async function handleRegister() {
           </p>
 
           <div class="auth-bottom">
-            FocusFlow © 2026 · Your productivity companion
+            VeloTask © 2026 · Your productivity companion
           </div>
         </div>
       </section>
@@ -466,3 +466,4 @@ async function handleRegister() {
   }
 }
 </style>
+

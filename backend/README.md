@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>
 
@@ -51,7 +51,7 @@ Apply the SQL migration in `migrations/2026-12-07-add-supervisor-email-to-tasks.
 and `migrations/2026-12-11-add-task-notification-supervisors.sql` to the
 existing MySQL database before restarting the backend. Members can choose one
 or more registered Supervisors for a task. When the task is completed,
-FocusFlow emails the selected Supervisors using the SMTP settings below.
+VeloTask emails the selected Supervisors using the SMTP settings below.
 Configure these values in `backend/.env`:
 
 ```env
@@ -59,7 +59,7 @@ SMTP_HOST=smtp.example.com
 SMTP_PORT=587
 SMTP_USER=your-smtp-user
 SMTP_PASS=your-smtp-password
-SMTP_FROM=FocusFlow <no-reply@example.com>
+SMTP_FROM=VeloTask <no-reply@example.com>
 SMTP_SECURE=false
 ```
 
@@ -162,11 +162,12 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 
 ## Stay in touch
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
+- Author - [Kamil MyÅ›liwiec](https://twitter.com/kammysliwiec)
 - Website - [https://nestjs.com](https://nestjs.com/)
 - Twitter - [@nestframework](https://twitter.com/nestframework)
 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
 

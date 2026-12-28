@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { AxiosError } from "axios";
@@ -85,11 +85,11 @@ async function handleLogin() {
         <div class="auth-form">
           <div class="auth-brand">
             <span class="brand-icon">✓</span>
-            FocusFlow
+            VeloTask
           </div>
 
           <span class="eyebrow">WELCOME BACK</span>
-          <h2>Sign in to FocusFlow</h2>
+          <h2>Sign in to VeloTask</h2>
           <p class="form-description">
             Continue your journey and make today productive.
           </p>
@@ -153,7 +153,7 @@ async function handleLogin() {
           </p>
 
           <div class="auth-bottom">
-            FocusFlow © 2026 · Your productivity companion
+            VeloTask © 2026 · Your productivity companion
           </div>
         </div>
       </section>
@@ -405,3 +405,4 @@ async function handleLogin() {
   }
 }
 </style>
+

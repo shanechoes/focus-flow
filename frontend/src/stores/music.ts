@@ -10,7 +10,9 @@ export interface CurrentMusic {
   videoId?: string;
 }
 
-const savedMusicKey = "focusflow-current-music";
+const legacySavedMusicKey = "focusflow-current-music";
+const getSavedMusicKey = (userId: number) =>
+  `${legacySavedMusicKey}:${userId}`;
 const lastYouTubeMusicKey = "focusflow-last-youtube-music";
 const timerSyncKey = "focusflow-sync-music-with-timer";
 
@@ -22,10 +24,27 @@ const loadTimerSyncPreference = () => {
   }
 };
 
-const loadSavedMusic = (): CurrentMusic | null => {
+const isCurrentMusic = (value: unknown): value is CurrentMusic => {
+  if (!value || typeof value !== "object") return false;
+
+  const music = value as Partial<CurrentMusic>;
+  return (
+    (typeof music.id === "number" || typeof music.id === "string") &&
+    typeof music.title === "string" &&
+    typeof music.artist === "string" &&
+    (music.type === "youtube" || music.type === "local") &&
+    (typeof music.thumbnail === "string" || music.thumbnail === null) &&
+    (music.type !== "youtube" || typeof music.videoId === "string")
+  );
+};
+
+const loadSavedMusic = (userId: number): CurrentMusic | null => {
   try {
-    const saved = localStorage.getItem(savedMusicKey);
-    return saved ? (JSON.parse(saved) as CurrentMusic) : null;
+    const saved = localStorage.getItem(getSavedMusicKey(userId));
+    if (!saved) return null;
+
+    const music: unknown = JSON.parse(saved);
+    return isCurrentMusic(music) ? music : null;
   } catch {
     return null;
   }
@@ -44,20 +63,35 @@ const getYouTubeQueryForFocusDuration = (focusDuration: number) => {
 
 export const useMusicStore = defineStore("music", {
   state: () => ({
-    currentMusic: loadSavedMusic(),
+    currentMusic: null as CurrentMusic | null,
     isPlaying: false,
     syncWithTimer: loadTimerSyncPreference(),
     currentTime: 0,
     duration: 0,
+    activeUserId: null as number | null,
   }),
 
   actions: {
+    restoreLastPlayedMusic(userId: number) {
+      this.activeUserId = userId;
+      this.currentMusic = loadSavedMusic(userId);
+      this.isPlaying = false;
+      this.currentTime = 0;
+      this.duration = 0;
+      localStorage.removeItem(legacySavedMusicKey);
+    },
+
     setCurrentMusic(music: CurrentMusic) {
       this.currentMusic = music;
       this.isPlaying = true;
       this.currentTime = 0;
       this.duration = 0;
-      localStorage.setItem(savedMusicKey, JSON.stringify(music));
+      if (this.activeUserId !== null) {
+        localStorage.setItem(
+          getSavedMusicKey(this.activeUserId),
+          JSON.stringify(music),
+        );
+      }
     },
 
     setPlayingStatus(status: boolean) {
@@ -79,7 +113,11 @@ export const useMusicStore = defineStore("music", {
       this.isPlaying = false;
       this.currentTime = 0;
       this.duration = 0;
-      localStorage.removeItem(savedMusicKey);
+    },
+
+    deactivateUser() {
+      this.clearCurrentMusic();
+      this.activeUserId = null;
     },
 
     async startRandomYouTubeMusic(

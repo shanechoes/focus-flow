@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+﻿import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
 
@@ -64,8 +64,9 @@ export class TaskNotificationService {
         `Pegawai: ${employeeEmail}`,
         `Waktu selesai: ${completedAt.toLocaleString('id-ID')}`,
         '',
-        'Notifikasi otomatis dari FocusFlow.',
+        'Notifikasi otomatis dari VeloTask.',
       ].join('\n'),
     });
   }
 }
+

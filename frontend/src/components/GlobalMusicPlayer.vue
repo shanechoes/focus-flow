@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import api from "../services/api";
 import { useMusicStore } from "../stores/music";
@@ -209,7 +209,7 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
     youtubePlayer = new YT.Player(youtubeContainer.value, {
       videoId,
       playerVars: {
-        autoplay: 1,
+        autoplay: musicStore.isPlaying ? 1 : 0,
         controls: 1,
         loop: 1,
         playlist: videoId,
@@ -517,7 +517,7 @@ onBeforeUnmount(() => {
     </button>
     <div class="music-heading">
       <div>
-        <p class="eyebrow">FOCUSFLOW PLAYER</p>
+        <p class="eyebrow">VELOTASK PLAYER</p>
         <h3>Now Playing</h3>
       </div>
 
@@ -1063,3 +1063,4 @@ onBeforeUnmount(() => {
   }
 }
 </style>
+

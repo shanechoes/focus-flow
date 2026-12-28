@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+﻿import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEmail,
   IsNotEmpty,
@@ -40,7 +40,7 @@ export class CreateUserDto {
   @MaxLength(72)
   @ApiProperty({
     description: 'Password minimal 8 karakter.',
-    example: 'FocusFlow123',
+    example: 'VeloTask123',
     minLength: 8,
     maxLength: 72,
   })
@@ -59,3 +59,4 @@ export class CreateUserDto {
   })
   guestTasks?: GuestTaskDto[];
 }
+

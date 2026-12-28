@@ -1,4 +1,4 @@
-import {
+﻿import {
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
@@ -35,7 +35,7 @@ export class MotivationsController {
         motivation: {
           id: 20610,
           quote: 'Small steps every day lead to big results.',
-          author: 'FocusFlow',
+          author: 'VeloTask',
         },
       },
     },
@@ -45,3 +45,4 @@ export class MotivationsController {
     return this.motivationsService.getTodayMotivation();
   }
 }
+

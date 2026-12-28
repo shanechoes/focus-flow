@@ -1,4 +1,4 @@
-import { NestFactory } from '@nestjs/core';
+﻿import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
@@ -20,8 +20,8 @@ async function bootstrap() {
     }),
   );
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('FocusFlow API')
-    .setDescription('Dokumentasi API backend FocusFlow')
+    .setTitle('VeloTask API')
+    .setDescription('Dokumentasi API backend VeloTask')
     .setVersion('1.0')
     .addBearerAuth()
     .build();
@@ -31,4 +31,5 @@ async function bootstrap() {
   await app.listen(process.env.PORT ?? 3000);
 }
 void bootstrap();
+
 

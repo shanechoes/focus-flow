@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import { AxiosError } from "axios";
@@ -46,7 +46,7 @@ const isMusicPlaying = computed(() => musicStore.isPlaying);
 
 const dailyMotivation = ref<DailyMotivation>({
   quote: "Small steps every day lead to big results.",
-  author: "FocusFlow",
+  author: "VeloTask",
 });
 const authStore = useAuthStore();
 
@@ -594,7 +594,7 @@ onUnmounted(() => {
       <div class="brand">
         <div class="brand-icon">🍅</div>
         <div>
-          <h2>FocusFlow</h2>
+          <h2>VeloTask</h2>
           <p>Stay focused, stay productive</p>
         </div>
       </div>
@@ -827,7 +827,7 @@ onUnmounted(() => {
         <p class="quote-author">
           —
           {{
-            motivationStore.dailyMotivation?.motivation.author || "FocusFlow"
+            motivationStore.dailyMotivation?.motivation.author || "VeloTask"
           }}
         </p>
       </section>
@@ -1427,3 +1427,4 @@ a {
   }
 }
 </style>
+

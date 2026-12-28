@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted } from "vue";
 import api from "../services/api";
 
@@ -328,7 +328,7 @@ onMounted(() => {
       <div>
         <p class="eyebrow">PERSONALIZE YOUR EXPERIENCE</p>
         <h1>Settings</h1>
-        <p class="subtitle">Manage your preferences and customize FocusFlow.</p>
+        <p class="subtitle">Manage your preferences and customize VeloTask.</p>
       </div>
 
       <button class="refresh-button" @click="loadSettings" :disabled="loading">
@@ -1318,3 +1318,4 @@ onMounted(() => {
   }
 }
 </style>
+

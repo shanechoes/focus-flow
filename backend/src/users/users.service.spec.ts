@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import * as fs from 'fs';
+import { resolve } from 'path';
 import { compare, hash } from 'bcryptjs';
 import { TaskStatus } from '../entities/task.entity';
 import { User, UserRole } from '../entities/user.entity';
@@ -38,6 +40,10 @@ describe('UsersService', () => {
     service = module.get<UsersService>(UsersService);
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
@@ -51,6 +57,28 @@ describe('UsersService', () => {
       expect.objectContaining({
         select: expect.objectContaining({ profilePhoto: true }),
       }),
+    );
+  });
+
+  it('serves existing profile photos from local uploads', async () => {
+    const profilePhoto = 'uploads/profile/photo.png';
+    userRepository.findOne.mockResolvedValue({ id: 1, profilePhoto });
+    jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+
+    await expect(service.getProfilePhoto(1)).resolves.toEqual({
+      filePath: resolve(process.cwd(), profilePhoto),
+      contentType: 'image/png',
+    });
+  });
+
+  it('rejects profile photo paths that are not stored locally', async () => {
+    userRepository.findOne.mockResolvedValue({
+      id: 1,
+      profilePhoto: 'profile/old-r2-photo.png',
+    });
+
+    await expect(service.getProfilePhoto(1)).rejects.toBeInstanceOf(
+      NotFoundException,
     );
   });
 

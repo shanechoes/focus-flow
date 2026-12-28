@@ -5,6 +5,8 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import * as fs from 'fs';
+import { resolve } from 'path';
 import { Task, TaskPriority, TaskStatus } from '../entities/task.entity';
 import { PomodoroSession } from '../entities/pomodoro-session.entity';
 import { UserRole } from '../entities/user.entity';
@@ -108,6 +110,10 @@ describe('TasksService', () => {
     service = module.get<TasksService>(TasksService);
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
@@ -127,6 +133,34 @@ describe('TasksService', () => {
 
     await expect(
       service.getImage(1, 999, UserRole.MEMBER),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('serves existing task images from local uploads', async () => {
+    const imagePath = 'uploads/tasks/task.jpg';
+    taskRepository.findOne.mockResolvedValue(
+      Object.assign(new Task(), { id: 1, imagePath }),
+    );
+    jest.spyOn(fs, 'existsSync').mockReturnValue(true);
+
+    await expect(
+      service.getImage(1, 2, UserRole.MEMBER),
+    ).resolves.toEqual({
+      filePath: resolve(process.cwd(), imagePath),
+      contentType: 'image/jpeg',
+    });
+  });
+
+  it('rejects image paths that are not stored locally', async () => {
+    taskRepository.findOne.mockResolvedValue(
+      Object.assign(new Task(), {
+        id: 1,
+        imagePath: 'tasks/old-r2-image.jpg',
+      }),
+    );
+
+    await expect(
+      service.getImage(1, 2, UserRole.MEMBER),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 

@@ -190,32 +190,36 @@ export class TasksService {
       throw new NotFoundException('Gambar tugas tidak ditemukan.');
     }
 
-    const uploadDirectory = resolve(process.cwd(), 'uploads', 'tasks');
-    const filePath = resolve(process.cwd(), task.imagePath);
+    if (task.imagePath.startsWith('uploads/tasks/')) {
+      const uploadDirectory = resolve(process.cwd(), 'uploads', 'tasks');
+      const filePath = resolve(process.cwd(), task.imagePath);
 
-    if (
-      !filePath.startsWith(uploadDirectory + '\\') &&
-      !filePath.startsWith(uploadDirectory + '/')
-    ) {
-      throw new NotFoundException('Lokasi gambar tugas tidak valid.');
+      if (
+        !filePath.startsWith(uploadDirectory + '\\') &&
+        !filePath.startsWith(uploadDirectory + '/')
+      ) {
+        throw new NotFoundException('Lokasi gambar tugas tidak valid.');
+      }
+
+      if (!existsSync(filePath)) {
+        throw new NotFoundException('File gambar tugas tidak ditemukan.');
+      }
+
+      const extension = extname(filePath).toLowerCase();
+      const contentTypes: Record<string, string> = {
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+        '.webp': 'image/webp',
+      };
+
+      return {
+        filePath,
+        contentType: contentTypes[extension] ?? 'application/octet-stream',
+      };
     }
 
-    if (!existsSync(filePath)) {
-      throw new NotFoundException('File gambar tugas tidak ditemukan.');
-    }
-
-    const extension = extname(filePath).toLowerCase();
-    const contentTypes: Record<string, string> = {
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.png': 'image/png',
-      '.webp': 'image/webp',
-    };
-
-    return {
-      filePath,
-      contentType: contentTypes[extension] ?? 'application/octet-stream',
-    };
+    throw new NotFoundException('Lokasi gambar tugas tidak valid.');
   }
 
   async updateImage(
@@ -259,7 +263,11 @@ export class TasksService {
     };
   }
 
-  private removeTaskImageFile(imagePath: string) {
+  private removeTaskImageFile(imagePath: string): void {
+    if (!imagePath.startsWith('uploads/tasks/')) {
+      return;
+    }
+
     const uploadDirectory = resolve(process.cwd(), 'uploads', 'tasks');
     const filePath = resolve(process.cwd(), imagePath);
 

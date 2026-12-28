@@ -10,7 +10,7 @@ import {
   unlinkSync,
 } from 'fs';
 
-import { resolve } from 'path';
+import { extname, resolve } from 'path';
 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -298,31 +298,11 @@ export class UsersService {
     }
 
     const oldPhoto = user.profilePhoto;
-
     user.profilePhoto = `uploads/profile/${file.filename}`;
 
+    let updatedUser: User;
     try {
-      const updatedUser = await this.userRepository.save(user);
-
-      // Hapus foto lama setelah foto baru berhasil disimpan
-      if (oldPhoto) {
-        const oldPath = resolve(process.cwd(), oldPhoto);
-        const uploadDirectory = resolve(process.cwd(), 'uploads/profile');
-
-        if (
-          oldPath.startsWith(uploadDirectory + '\\') ||
-          oldPath.startsWith(uploadDirectory + '/')
-        ) {
-          if (existsSync(oldPath)) {
-            unlinkSync(oldPath);
-          }
-        }
-      }
-
-      return {
-        message: 'Foto profil berhasil diperbarui.',
-        profilePhoto: updatedUser.profilePhoto,
-      };
+      updatedUser = await this.userRepository.save(user);
     } catch (error) {
       if (existsSync(file.path)) {
         unlinkSync(file.path);
@@ -330,9 +310,17 @@ export class UsersService {
 
       throw error;
     }
+
+    if (oldPhoto) {
+      this.removeProfilePhotoFile(oldPhoto);
+    }
+
+    return {
+      message: 'Foto profil berhasil diperbarui.',
+      profilePhoto: updatedUser.profilePhoto,
+    };
   }
 
-  // Mengambil lokasi file foto profil
   async getProfilePhoto(userId: number) {
     const user = await this.userRepository.findOne({
       where: { id: userId },
@@ -342,33 +330,55 @@ export class UsersService {
       throw new NotFoundException('Foto profil tidak ditemukan.');
     }
 
-    const uploadDirectory = resolve(process.cwd(), 'uploads/profile');
-    const filePath = resolve(process.cwd(), user.profilePhoto);
+    if (user.profilePhoto.startsWith('uploads/profile/')) {
+      const uploadDirectory = resolve(process.cwd(), 'uploads/profile');
+      const filePath = resolve(process.cwd(), user.profilePhoto);
 
-    if (
-      !filePath.startsWith(uploadDirectory + '\\') &&
-      !filePath.startsWith(uploadDirectory + '/')
-    ) {
-      throw new NotFoundException('Lokasi foto tidak valid.');
+      if (
+        !filePath.startsWith(uploadDirectory + '\\') &&
+        !filePath.startsWith(uploadDirectory + '/')
+      ) {
+        throw new NotFoundException('Lokasi foto tidak valid.');
+      }
+
+      if (!existsSync(filePath)) {
+        throw new NotFoundException('File foto tidak ditemukan.');
+      }
+
+      return {
+        filePath,
+        contentType: this.getProfilePhotoContentType(filePath),
+      };
     }
 
-    if (!existsSync(filePath)) {
-      throw new NotFoundException('File foto tidak ditemukan.');
-    }
-
-    const extension = filePath.split('.').pop()?.toLowerCase();
-
-    const contentTypes: Record<string, string> = {
-      jpg: 'image/jpeg',
-      jpeg: 'image/jpeg',
-      png: 'image/png',
-      webp: 'image/webp',
-    };
-
-    return {
-      filePath,
-      contentType: contentTypes[extension ?? ''] ?? 'application/octet-stream',
-    };
+    throw new NotFoundException('Lokasi foto tidak valid.');
   }
 
+  private getProfilePhotoContentType(filePath: string): string {
+    const extension = extname(filePath).toLowerCase();
+    const contentTypes: Record<string, string> = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+    };
+
+    return contentTypes[extension] ?? 'application/octet-stream';
+  }
+
+  private removeProfilePhotoFile(photo: string): void {
+    if (!photo.startsWith('uploads/profile/')) {
+      return;
+    }
+
+    const uploadDirectory = resolve(process.cwd(), 'uploads/profile');
+    const filePath = resolve(process.cwd(), photo);
+    if (
+      (filePath.startsWith(uploadDirectory + '\\') ||
+        filePath.startsWith(uploadDirectory + '/')) &&
+      existsSync(filePath)
+    ) {
+      unlinkSync(filePath);
+    }
+  }
 }

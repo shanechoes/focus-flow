@@ -139,28 +139,24 @@ export class UsersController {
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({
-        destination: (req, file, callback) => {
+        destination: (_req, _file, callback) => {
           const directory = join(
             process.cwd(),
             'uploads',
             'profile',
           );
-
           mkdirSync(directory, { recursive: true });
           callback(null, directory);
         },
-
-        filename: (req, file, callback) => {
+        filename: (_req, file, callback) => {
           const extension = extname(file.originalname).toLowerCase();
           callback(null, `${randomUUID()}${extension}`);
         },
       }),
-
       limits: {
         fileSize: 5 * 1024 * 1024,
       },
-
-      fileFilter: (req, file, callback) => {
+      fileFilter: (_req, file, callback) => {
         const extension = extname(file.originalname).toLowerCase();
 
         const allowedExtensions = [

@@ -96,7 +96,10 @@ export class TasksController {
           callback(null, directory);
         },
         filename: (_req, file, callback) => {
-          callback(null, `${randomUUID()}${extname(file.originalname).toLowerCase()}`);
+          callback(
+            null,
+            `${randomUUID()}${extname(file.originalname).toLowerCase()}`,
+          );
         },
       }),
       limits: { fileSize: 5 * 1024 * 1024 },
@@ -207,10 +210,7 @@ export class TasksController {
 
   // DELETE /tasks/:id
   @Delete(':id')
-  remove(
-    @Param('id', ParseIntPipe) id: number,
-    @Request() req: any,
-  ) {
+  remove(@Param('id', ParseIntPipe) id: number, @Request() req: any) {
     return this.tasksService.remove(
       id,
       req.user.userId,

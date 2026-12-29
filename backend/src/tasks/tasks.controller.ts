@@ -16,10 +16,9 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { randomUUID } from 'crypto';
-import { mkdirSync, createReadStream } from 'fs';
-import { extname, join } from 'path';
+import { memoryStorage } from 'multer';
+import { createReadStream } from 'fs';
+import { extname } from 'path';
 
 import { TasksService } from './tasks.service';
 
@@ -81,27 +80,19 @@ export class TasksController {
       req.user.role,
     );
 
-    return new StreamableFile(createReadStream(result.filePath), {
-      type: result.contentType,
-    });
+    if (result.storage === 'local') {
+      return new StreamableFile(createReadStream(result.filePath), {
+        type: result.contentType,
+      });
+    }
+
+    return new StreamableFile(result.buffer, { type: result.contentType });
   }
 
   @Post(':id/image')
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (_req, _file, callback) => {
-          const directory = join(process.cwd(), 'uploads', 'tasks');
-          mkdirSync(directory, { recursive: true });
-          callback(null, directory);
-        },
-        filename: (_req, file, callback) => {
-          callback(
-            null,
-            `${randomUUID()}${extname(file.originalname).toLowerCase()}`,
-          );
-        },
-      }),
+      storage: memoryStorage(),
       limits: { fileSize: 5 * 1024 * 1024 },
       fileFilter: (_req, file, callback) => {
         const extension = extname(file.originalname).toLowerCase();

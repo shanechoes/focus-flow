@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { join } from 'path';
 
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
@@ -25,6 +26,10 @@ import { SettingsModule } from './settings/settings.module';
      // Membaca konfigurasi dari file .env
     ConfigModule.forRoot({
       isGlobal: true,
+       envFilePath: [
+         join(process.cwd(), 'backend', '.env'),
+         join(process.cwd(), '.env'),
+       ],
     }),
 
     // Mengatur koneksi database MySQL

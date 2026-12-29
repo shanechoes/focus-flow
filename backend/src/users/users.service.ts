@@ -1,10 +1,12 @@
 import {
+  Logger,
   Injectable,
   BadRequestException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
 
+import { randomUUID } from 'crypto';
 import {
   existsSync,
   unlinkSync,
@@ -15,16 +17,22 @@ import { extname, resolve } from 'path';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { compare, hash } from 'bcryptjs';
+import { ConfigService } from '@nestjs/config';
 
 import { User, UserRole } from '../entities/user.entity';
 import { Task, TaskPriority, TaskStatus } from '../entities/task.entity';
 import { CreateUserDto } from './dto/create-user.dto';
+import { SupabaseStorageService } from '../storage/supabase-storage.service';
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    private readonly storageService: SupabaseStorageService,
+    private readonly configService: ConfigService,
   ) {}
 
   async getUserCount(): Promise<number> {
@@ -290,29 +298,40 @@ export class UsersService {
     });
 
     if (!user) {
-      if (existsSync(file.path)) {
-        unlinkSync(file.path);
-      }
-
       throw new NotFoundException('Pengguna tidak ditemukan.');
     }
 
     const oldPhoto = user.profilePhoto;
-    user.profilePhoto = `uploads/profile/${file.filename}`;
+    const newPhoto = `profile/${userId}/${randomUUID()}${extname(file.originalname).toLowerCase()}`;
+    const bucketName = this.getProfileBucket();
+    await this.storageService.upload(newPhoto, file, bucketName);
+    user.profilePhoto = newPhoto;
 
     let updatedUser: User;
     try {
       updatedUser = await this.userRepository.save(user);
     } catch (error) {
-      if (existsSync(file.path)) {
-        unlinkSync(file.path);
+      try {
+        await this.storageService.remove(newPhoto, bucketName);
+      } catch (cleanupError) {
+        this.logger.error(
+          'Gagal membersihkan foto profil baru dari Supabase Storage.',
+          cleanupError instanceof Error ? cleanupError.stack : undefined,
+        );
       }
 
       throw error;
     }
 
     if (oldPhoto) {
-      this.removeProfilePhotoFile(oldPhoto);
+      try {
+        await this.deleteProfilePhoto(oldPhoto);
+      } catch (cleanupError) {
+        this.logger.error(
+          'Gagal menghapus foto profil lama dari storage.',
+          cleanupError instanceof Error ? cleanupError.stack : undefined,
+        );
+      }
     }
 
     return {
@@ -331,27 +350,26 @@ export class UsersService {
     }
 
     if (user.profilePhoto.startsWith('uploads/profile/')) {
-      const uploadDirectory = resolve(process.cwd(), 'uploads/profile');
-      const filePath = resolve(process.cwd(), user.profilePhoto);
-
-      if (
-        !filePath.startsWith(uploadDirectory + '\\') &&
-        !filePath.startsWith(uploadDirectory + '/')
-      ) {
-        throw new NotFoundException('Lokasi foto tidak valid.');
-      }
-
+      const filePath = this.getLocalProfilePhotoPath(user.profilePhoto);
       if (!existsSync(filePath)) {
         throw new NotFoundException('File foto tidak ditemukan.');
       }
 
       return {
+        storage: 'local' as const,
         filePath,
         contentType: this.getProfilePhotoContentType(filePath),
       };
     }
 
-    throw new NotFoundException('Lokasi foto tidak valid.');
+    return {
+      storage: 'supabase' as const,
+      buffer: await this.storageService.download(
+        user.profilePhoto,
+        this.getProfileBucket(),
+      ),
+      contentType: this.getProfilePhotoContentType(user.profilePhoto),
+    };
   }
 
   private getProfilePhotoContentType(filePath: string): string {
@@ -366,19 +384,41 @@ export class UsersService {
     return contentTypes[extension] ?? 'application/octet-stream';
   }
 
-  private removeProfilePhotoFile(photo: string): void {
+  private getLocalProfilePhotoPath(photo: string): string {
+    const uploadDirectory = resolve(process.cwd(), 'uploads/profile');
+    const filePath = resolve(process.cwd(), photo);
+
+    if (
+      !filePath.startsWith(uploadDirectory + '\\') &&
+      !filePath.startsWith(uploadDirectory + '/')
+    ) {
+      throw new NotFoundException('Lokasi foto tidak valid.');
+    }
+
+    return filePath;
+  }
+
+  private async deleteProfilePhoto(photo: string): Promise<void> {
     if (!photo.startsWith('uploads/profile/')) {
+      await this.storageService.remove(photo, this.getProfileBucket());
       return;
     }
 
-    const uploadDirectory = resolve(process.cwd(), 'uploads/profile');
-    const filePath = resolve(process.cwd(), photo);
-    if (
-      (filePath.startsWith(uploadDirectory + '\\') ||
-        filePath.startsWith(uploadDirectory + '/')) &&
-      existsSync(filePath)
-    ) {
+    const filePath = this.getLocalProfilePhotoPath(photo);
+    if (existsSync(filePath)) {
       unlinkSync(filePath);
     }
+  }
+
+  private getProfileBucket(): string {
+    const bucketName = this.configService.get<string>(
+      'SUPABASE_PROFILE_BUCKET',
+    );
+    if (!bucketName) {
+      throw new NotFoundException(
+        'Konfigurasi bucket foto profil belum lengkap.',
+      );
+    }
+    return bucketName;
   }
 }

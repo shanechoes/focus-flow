@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { existsSync, unlinkSync } from 'fs';
 import { extname, resolve } from 'path';
+import { randomUUID } from 'crypto';
 
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -28,6 +29,8 @@ import { CreateTaskDto } from './dto/create-task.dto';
 import { UpdateTaskDto } from './dto/update-task.dto';
 import { GetTasksQueryDto } from './dto/get-tasks-query.dto';
 import { TaskNotificationService } from './task-notification.service';
+import { SupabaseStorageService } from '../storage/supabase-storage.service';
+import { ConfigService } from '@nestjs/config';
 
 @Injectable()
 export class TasksService {
@@ -40,6 +43,8 @@ export class TasksService {
     private readonly sessionRepository: Repository<PomodoroSession>,
     private readonly usersService: UsersService,
     private readonly taskNotificationService: TaskNotificationService,
+    private readonly storageService: SupabaseStorageService,
+    private readonly configService: ConfigService,
   ) {}
 
   // 1. Mengambil daftar tugas
@@ -205,21 +210,21 @@ export class TasksService {
         throw new NotFoundException('File gambar tugas tidak ditemukan.');
       }
 
-      const extension = extname(filePath).toLowerCase();
-      const contentTypes: Record<string, string> = {
-        '.jpg': 'image/jpeg',
-        '.jpeg': 'image/jpeg',
-        '.png': 'image/png',
-        '.webp': 'image/webp',
-      };
-
       return {
+        storage: 'local' as const,
         filePath,
-        contentType: contentTypes[extension] ?? 'application/octet-stream',
+        contentType: this.getImageContentType(filePath),
       };
     }
 
-    throw new NotFoundException('Lokasi gambar tugas tidak valid.');
+    return {
+      storage: 'supabase' as const,
+      buffer: await this.storageService.download(
+        task.imagePath,
+        this.getTaskBucket(),
+      ),
+      contentType: this.getImageContentType(task.imagePath),
+    };
   }
 
   async updateImage(
@@ -228,33 +233,38 @@ export class TasksService {
     role: UserRole,
     file: Express.Multer.File,
   ) {
-    let task: Task;
-    try {
-      task = await this.findOne(id, userId, role);
-    } catch (error) {
-      if (existsSync(file.path)) {
-        unlinkSync(file.path);
-      }
-
-      throw error;
-    }
-
+    const task = await this.findOne(id, userId, role);
     const oldImage = task.imagePath;
-    task.imagePath = `uploads/tasks/${file.filename}`;
+    const newImage = `tasks/${id}/${randomUUID()}${extname(file.originalname).toLowerCase()}`;
+    const bucketName = this.getTaskBucket();
+    await this.storageService.upload(newImage, file, bucketName);
+    task.imagePath = newImage;
 
     let updatedTask: Task;
     try {
       updatedTask = await this.taskRepository.save(task);
     } catch (error) {
-      if (existsSync(file.path)) {
-        unlinkSync(file.path);
+      try {
+        await this.storageService.remove(newImage, bucketName);
+      } catch (cleanupError) {
+        this.logger.error(
+          'Gagal membersihkan gambar tugas baru dari Supabase Storage.',
+          cleanupError instanceof Error ? cleanupError.stack : undefined,
+        );
       }
 
       throw error;
     }
 
     if (oldImage) {
-      this.removeTaskImageFile(oldImage);
+      try {
+        await this.deleteTaskImage(oldImage);
+      } catch (cleanupError) {
+        this.logger.error(
+          'Gagal menghapus gambar tugas lama dari storage.',
+          cleanupError instanceof Error ? cleanupError.stack : undefined,
+        );
+      }
     }
 
     return {
@@ -263,21 +273,56 @@ export class TasksService {
     };
   }
 
-  private removeTaskImageFile(imagePath: string): void {
-    if (!imagePath.startsWith('uploads/tasks/')) {
-      return;
-    }
-
+  private getLocalTaskImagePath(imagePath: string): string {
     const uploadDirectory = resolve(process.cwd(), 'uploads', 'tasks');
     const filePath = resolve(process.cwd(), imagePath);
 
     if (
-      (filePath.startsWith(uploadDirectory + '\\') ||
-        filePath.startsWith(uploadDirectory + '/')) &&
-      existsSync(filePath)
+      !filePath.startsWith(uploadDirectory + '\\') &&
+      !filePath.startsWith(uploadDirectory + '/')
     ) {
+      throw new NotFoundException('Lokasi gambar tugas tidak valid.');
+    }
+
+    return filePath;
+  }
+
+  private getImageContentType(imagePath: string): string {
+    const contentTypes: Record<string, string> = {
+      '.jpg': 'image/jpeg',
+      '.jpeg': 'image/jpeg',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+    };
+
+    return (
+      contentTypes[extname(imagePath).toLowerCase()] ??
+      'application/octet-stream'
+    );
+  }
+
+  private async deleteTaskImage(imagePath: string): Promise<void> {
+    if (!imagePath.startsWith('uploads/tasks/')) {
+      await this.storageService.remove(imagePath, this.getTaskBucket());
+      return;
+    }
+
+    const filePath = this.getLocalTaskImagePath(imagePath);
+    if (existsSync(filePath)) {
       unlinkSync(filePath);
     }
+  }
+
+  private getTaskBucket(): string {
+    const bucketName = this.configService.get<string>(
+      'SUPABASE_TASK_BUCKET',
+    );
+    if (!bucketName) {
+      throw new NotFoundException(
+        'Konfigurasi bucket gambar tugas belum lengkap.',
+      );
+    }
+    return bucketName;
   }
 
   // 3. Membuat tugas
@@ -501,7 +546,7 @@ export class TasksService {
 
     await this.taskRepository.remove(task);
     if (task.imagePath) {
-      this.removeTaskImageFile(task.imagePath);
+      await this.deleteTaskImage(task.imagePath);
     }
 
     return {

@@ -16,10 +16,9 @@ import {
 
 import { FileInterceptor } from '@nestjs/platform-express';
 
-import { diskStorage } from 'multer';
-import { randomUUID } from 'crypto';
-import { mkdirSync, createReadStream } from 'fs';
-import { extname, join } from 'path';
+import { memoryStorage } from 'multer';
+import { createReadStream } from 'fs';
+import { extname } from 'path';
 
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -76,9 +75,13 @@ export class UsersController {
   ) {
     const result = await this.usersService.getProfilePhoto(userId);
 
-    return new StreamableFile(createReadStream(result.filePath), {
-      type: result.contentType,
-    });
+    if (result.storage === 'local') {
+      return new StreamableFile(createReadStream(result.filePath), {
+        type: result.contentType,
+      });
+    }
+
+    return new StreamableFile(result.buffer, { type: result.contentType });
   }
 
   @Patch('admin/users/:id/role')
@@ -138,21 +141,7 @@ export class UsersController {
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (_req, _file, callback) => {
-          const directory = join(
-            process.cwd(),
-            'uploads',
-            'profile',
-          );
-          mkdirSync(directory, { recursive: true });
-          callback(null, directory);
-        },
-        filename: (_req, file, callback) => {
-          const extension = extname(file.originalname).toLowerCase();
-          callback(null, `${randomUUID()}${extension}`);
-        },
-      }),
+      storage: memoryStorage(),
       limits: {
         fileSize: 5 * 1024 * 1024,
       },
@@ -212,11 +201,12 @@ export class UsersController {
       req.user.userId,
     );
 
-    return new StreamableFile(
-      createReadStream(result.filePath),
-      {
+    if (result.storage === 'local') {
+      return new StreamableFile(createReadStream(result.filePath), {
         type: result.contentType,
-      },
-    );
+      });
+    }
+
+    return new StreamableFile(result.buffer, { type: result.contentType });
   }
 }

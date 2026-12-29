@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { ConfigService } from '@nestjs/config';
 import {
   BadRequestException,
   ForbiddenException,
@@ -13,6 +14,7 @@ import { UserRole } from '../entities/user.entity';
 import { TasksService } from './tasks.service';
 import { TaskNotificationService } from './task-notification.service';
 import { UsersService } from '../users/users.service';
+import { SupabaseStorageService } from '../storage/supabase-storage.service';
 
 describe('TasksService', () => {
   let service: TasksService;
@@ -49,6 +51,11 @@ describe('TasksService', () => {
   let taskNotificationService: {
     sendTaskCompletedNotification: jest.Mock;
   };
+  let storageService: {
+    upload: jest.Mock;
+    download: jest.Mock;
+    remove: jest.Mock;
+  };
 
   beforeEach(async () => {
     taskListQuery = {
@@ -84,6 +91,11 @@ describe('TasksService', () => {
     taskNotificationService = {
       sendTaskCompletedNotification: jest.fn().mockResolvedValue(undefined),
     };
+    storageService = {
+      upload: jest.fn().mockResolvedValue(undefined),
+      download: jest.fn().mockResolvedValue(Buffer.from('image')),
+      remove: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -103,6 +115,20 @@ describe('TasksService', () => {
         {
           provide: TaskNotificationService,
           useValue: taskNotificationService,
+        },
+        {
+          provide: SupabaseStorageService,
+          useValue: storageService,
+        },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string) =>
+              key === 'SUPABASE_TASK_BUCKET'
+                ? 'task-images'
+                : undefined,
+            ),
+          },
         },
       ],
     }).compile();
@@ -146,22 +172,52 @@ describe('TasksService', () => {
     await expect(
       service.getImage(1, 2, UserRole.MEMBER),
     ).resolves.toEqual({
+      storage: 'local',
       filePath: resolve(process.cwd(), imagePath),
       contentType: 'image/jpeg',
     });
   });
 
-  it('rejects image paths that are not stored locally', async () => {
+  it('loads task images from private Supabase storage', async () => {
+    const imagePath = 'tasks/1/task.jpg';
     taskRepository.findOne.mockResolvedValue(
-      Object.assign(new Task(), {
-        id: 1,
-        imagePath: 'tasks/old-r2-image.jpg',
-      }),
+      Object.assign(new Task(), { id: 1, imagePath }),
     );
 
-    await expect(
-      service.getImage(1, 2, UserRole.MEMBER),
-    ).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.getImage(1, 2, UserRole.MEMBER)).resolves.toEqual({
+      storage: 'supabase',
+      buffer: Buffer.from('image'),
+      contentType: 'image/jpeg',
+    });
+    expect(storageService.download).toHaveBeenCalledWith(
+      imagePath,
+      'task-images',
+    );
+  });
+
+  it('uploads task images to Supabase and stores the object key', async () => {
+    const task = Object.assign(new Task(), { id: 1, imagePath: null });
+    taskRepository.findOne.mockResolvedValue(task);
+    taskRepository.save.mockImplementation(async (savedTask) => savedTask);
+    const file = {
+      originalname: 'task.png',
+      mimetype: 'image/png',
+      buffer: Buffer.from('image'),
+    } as Express.Multer.File;
+
+    const result = await service.updateImage(
+      1,
+      2,
+      UserRole.MEMBER,
+      file,
+    );
+
+    expect(storageService.upload).toHaveBeenCalledWith(
+      expect.stringMatching(/^tasks\/1\/.+\.png$/),
+      file,
+      'task-images',
+    );
+    expect(result.imagePath).toMatch(/^tasks\/1\/.+\.png$/);
   });
 
   it('adds total focus time to each task', async () => {

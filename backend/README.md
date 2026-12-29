@@ -31,6 +31,31 @@
 $ npm install
 ```
 
+## Supabase Storage
+
+Create a **private** Supabase Storage bucket and set these variables in
+`backend/.env` (or in your deployment environment):
+
+```env
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_SECRET_KEY=your-secret-key
+SUPABASE_MUSIC_BUCKET=music-files
+SUPABASE_PROFILE_BUCKET=profile-images
+SUPABASE_TASK_BUCKET=task-images
+```
+
+The backend stores profile photos, task images, and uploaded music in their
+respective private buckets. Images are limited to 5 MB and music to 20 MB.
+Keep the secret key on the backend only; never expose it in the frontend or
+commit it to source control. Private files are served through authenticated
+FocusFlow API routes.
+
+New uploads use object keys such as `profile/<user-id>/...`,
+`tasks/<task-id>/...`, and `music/<user-id>/...`. Existing local files under
+`uploads/` continue to be served locally. Existing objects from another storage
+provider must be copied into this bucket using the same object keys, or their
+database paths must be updated; they are not migrated automatically.
+
 ## User roles
 
 Apply `migrations/2026-12-08-add-user-roles-and-task-assignment.sql` to the

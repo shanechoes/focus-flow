@@ -1,12 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import { resolve } from 'path';
 import { compare, hash } from 'bcryptjs';
 import { TaskStatus } from '../entities/task.entity';
 import { User, UserRole } from '../entities/user.entity';
 import { UsersService } from './users.service';
+import { SupabaseStorageService } from '../storage/supabase-storage.service';
 
 describe('UsersService', () => {
   let service: UsersService;
@@ -17,6 +19,11 @@ describe('UsersService', () => {
     save: jest.Mock;
     manager: { transaction: jest.Mock };
   };
+  let storageService: {
+    upload: jest.Mock;
+    download: jest.Mock;
+    remove: jest.Mock;
+  };
 
   beforeEach(async () => {
     userRepository = {
@@ -26,6 +33,11 @@ describe('UsersService', () => {
       save: jest.fn(),
       manager: { transaction: jest.fn() },
     };
+    storageService = {
+      upload: jest.fn().mockResolvedValue(undefined),
+      download: jest.fn().mockResolvedValue(Buffer.from('photo')),
+      remove: jest.fn().mockResolvedValue(undefined),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -33,6 +45,20 @@ describe('UsersService', () => {
         {
           provide: getRepositoryToken(User),
           useValue: userRepository,
+        },
+        {
+          provide: SupabaseStorageService,
+          useValue: storageService,
+        },
+        {
+          provide: ConfigService,
+          useValue: {
+            get: jest.fn((key: string) =>
+              key === 'SUPABASE_PROFILE_BUCKET'
+                ? 'profile-images'
+                : undefined,
+            ),
+          },
         },
       ],
     }).compile();
@@ -66,20 +92,48 @@ describe('UsersService', () => {
     jest.spyOn(fs, 'existsSync').mockReturnValue(true);
 
     await expect(service.getProfilePhoto(1)).resolves.toEqual({
+      storage: 'local',
       filePath: resolve(process.cwd(), profilePhoto),
       contentType: 'image/png',
     });
   });
 
-  it('rejects profile photo paths that are not stored locally', async () => {
+  it('loads profile photos from private Supabase storage', async () => {
+    const profilePhoto = 'profile/1/photo.png';
     userRepository.findOne.mockResolvedValue({
       id: 1,
-      profilePhoto: 'profile/old-r2-photo.png',
+      profilePhoto,
     });
 
-    await expect(service.getProfilePhoto(1)).rejects.toBeInstanceOf(
-      NotFoundException,
+    await expect(service.getProfilePhoto(1)).resolves.toEqual({
+      storage: 'supabase',
+      buffer: Buffer.from('photo'),
+      contentType: 'image/png',
+    });
+    expect(storageService.download).toHaveBeenCalledWith(
+      profilePhoto,
+      'profile-images',
     );
+  });
+
+  it('uploads profile photos to Supabase and stores the object key', async () => {
+    const user = Object.assign(new User(), { id: 1, profilePhoto: null });
+    userRepository.findOne.mockResolvedValue(user);
+    userRepository.save.mockImplementation(async (savedUser) => savedUser);
+    const file = {
+      originalname: 'profile.jpg',
+      mimetype: 'image/jpeg',
+      buffer: Buffer.from('photo'),
+    } as Express.Multer.File;
+
+    const result = await service.updateProfilePhoto(1, file);
+
+    expect(storageService.upload).toHaveBeenCalledWith(
+      expect.stringMatching(/^profile\/1\/.+\.jpg$/),
+      file,
+      'profile-images',
+    );
+    expect(result.profilePhoto).toMatch(/^profile\/1\/.+\.jpg$/);
   });
 
   it('updates the profile name and email', async () => {

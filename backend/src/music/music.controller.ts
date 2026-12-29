@@ -17,12 +17,10 @@ import {
 } from '@nestjs/common';
 
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
+import { memoryStorage } from 'multer';
 import type { Request, Response } from 'express';
-import { randomUUID } from 'crypto';
-import { mkdirSync } from 'fs';
-import { extname, join } from 'path';
 import { createReadStream } from 'fs';
+import { extname } from 'path';
 
 import { MusicService } from './music.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -57,20 +55,7 @@ export class MusicController {
   @Post('upload')
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: (req, file, callback) => {
-          const directory = join(process.cwd(), 'uploads', 'music');
-
-          mkdirSync(directory, { recursive: true });
-          callback(null, directory);
-        },
-
-        filename: (req, file, callback) => {
-          const extension = extname(file.originalname).toLowerCase();
-
-          callback(null, `${randomUUID()}${extension}`);
-        },
-      }),
+      storage: memoryStorage(),
 
       limits: {
         fileSize: 20 * 1024 * 1024,
@@ -134,6 +119,10 @@ export class MusicController {
       'Accept-Ranges': 'bytes',
     });
 
-    return new StreamableFile(createReadStream(result.filePath));
+    if (result.storage === 'local') {
+      return new StreamableFile(createReadStream(result.filePath));
+    }
+
+    return new StreamableFile(result.buffer);
   }
 }

@@ -41,9 +41,17 @@ first Admin, run the following once with that account's email:
 UPDATE users SET role = 'Admin' WHERE email = 'admin@example.com';
 ```
 
-Admins can then assign the Supervisor role from the Users page. Supervisors
-can assign tasks to Members, and Members can manage their own tasks. Guest
-access is a read-only demo and does not create an account or save data.
+Admins can create accounts with any role and change roles from the Users page.
+Supervisors can assign tasks to Members and manage personal tasks that can be
+linked to their own Pomodoro sessions. Members can manage their own tasks.
+Guest access is a read-only demo and does not create an account or save data.
+
+## Recommended music playlists
+
+Apply `migrations/2026-12-21-add-recommended-playlists.sql` to the MySQL
+database before using playlist recommendations. Admins can search YouTube,
+choose and order tracks, then publish playlists for Members on the Music page.
+Configure `YOUTUBE_API_KEY` in `backend/.env` to enable YouTube search.
 
 ## Task supervisor email field
 

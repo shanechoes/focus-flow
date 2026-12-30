@@ -8,6 +8,7 @@ export interface CurrentMusic {
   type: "youtube" | "local";
   thumbnail: string | null;
   videoId?: string;
+  playlistId?: number;
 }
 
 const legacySavedMusicKey = "focusflow-current-music";
@@ -64,6 +65,8 @@ const getYouTubeQueryForFocusDuration = (focusDuration: number) => {
 export const useMusicStore = defineStore("music", {
   state: () => ({
     currentMusic: null as CurrentMusic | null,
+    playbackQueue: [] as CurrentMusic[],
+    queueIndex: -1,
     isPlaying: false,
     syncWithTimer: loadTimerSyncPreference(),
     currentTime: 0,
@@ -81,9 +84,17 @@ export const useMusicStore = defineStore("music", {
       localStorage.removeItem(legacySavedMusicKey);
     },
 
-    setCurrentMusic(music: CurrentMusic) {
+    setCurrentMusic(
+      music: CurrentMusic,
+      keepQueue = false,
+      isPlaying = true,
+    ) {
+      if (!keepQueue) {
+        this.playbackQueue = [];
+        this.queueIndex = -1;
+      }
       this.currentMusic = music;
-      this.isPlaying = true;
+      this.isPlaying = isPlaying;
       this.currentTime = 0;
       this.duration = 0;
       if (this.activeUserId !== null) {
@@ -108,8 +119,47 @@ export const useMusicStore = defineStore("music", {
       this.duration = duration;
     },
 
+    async recordCompletedPlayback(music: CurrentMusic) {
+      let payload: Record<string, number | string | undefined>;
+
+      if (music.type === "youtube") {
+        if (!music.videoId) {
+          console.error("Cannot record completed YouTube playback without a video ID.");
+          return;
+        }
+
+        payload = {
+          type: music.type,
+          videoId: music.videoId,
+          title: music.title,
+          artist: music.artist,
+          playlistId: music.playlistId,
+        };
+      } else {
+        if (typeof music.id !== "number") {
+          console.error("Cannot record completed local playback without a numeric music ID.");
+          return;
+        }
+
+        payload = {
+          type: music.type,
+          musicId: music.id,
+          title: music.title,
+          artist: music.artist,
+        };
+      }
+
+      try {
+        await api.post("/music/playback-completed", payload);
+      } catch (error) {
+        console.error("Failed to record completed music playback:", error);
+      }
+    },
+
     clearCurrentMusic() {
       this.currentMusic = null;
+      this.playbackQueue = [];
+      this.queueIndex = -1;
       this.isPlaying = false;
       this.currentTime = 0;
       this.duration = 0;
@@ -118,6 +168,50 @@ export const useMusicStore = defineStore("music", {
     deactivateUser() {
       this.clearCurrentMusic();
       this.activeUserId = null;
+    },
+
+    playQueue(items: CurrentMusic[], startIndex = 0) {
+      if (items.length === 0 || startIndex < 0 || startIndex >= items.length) {
+        return;
+      }
+
+      const currentItem = items[startIndex];
+      if (!currentItem) return;
+
+      this.playbackQueue = items;
+      this.queueIndex = startIndex;
+      this.setCurrentMusic(currentItem, true);
+    },
+
+    playNextInQueue() {
+      const nextIndex = this.queueIndex + 1;
+      if (this.queueIndex < 0 || nextIndex >= this.playbackQueue.length) {
+        this.playbackQueue = [];
+        this.queueIndex = -1;
+        return false;
+      }
+
+      const nextItem = this.playbackQueue[nextIndex];
+      if (!nextItem) {
+        this.playbackQueue = [];
+        this.queueIndex = -1;
+        return false;
+      }
+
+      this.queueIndex = nextIndex;
+      this.setCurrentMusic(nextItem, true);
+      return true;
+    },
+
+    playPreviousInQueue() {
+      const previousIndex = this.queueIndex - 1;
+      if (this.queueIndex <= 0 || !this.playbackQueue[previousIndex]) {
+        return false;
+      }
+
+      this.queueIndex = previousIndex;
+      this.setCurrentMusic(this.playbackQueue[previousIndex], true);
+      return true;
     },
 
     async startRandomYouTubeMusic(
@@ -161,19 +255,22 @@ export const useMusicStore = defineStore("music", {
           );
           const music = candidates[randomIndex];
 
-          this.setCurrentMusic({
-            id: music.videoId,
-            title: music.title,
-            artist: music.channelTitle ?? "YouTube",
-            type: "youtube",
-            thumbnail: music.thumbnail ?? null,
-            videoId: music.videoId,
-          });
+          this.setCurrentMusic(
+            {
+              id: music.videoId,
+              title: music.title,
+              artist: music.channelTitle ?? "YouTube",
+              type: "youtube",
+              thumbnail: music.thumbnail ?? null,
+              videoId: music.videoId,
+            },
+            false,
+            running,
+          );
           localStorage.setItem(
             lastYouTubeMusicKey,
             String(music.videoId),
           );
-          this.setPlayingStatus(running);
         } catch (error) {
           console.error("Failed to select random YouTube music:", error);
         }

@@ -17,10 +17,13 @@ import DashboardView from "../views/DashboardView.vue";
 import AppLayout from "../layouts/AppLayout.vue";
 import TasksView from "../views/TasksView.vue";
 import PomodoroView from "../views/PomodoroView.vue";
-import SettingsView from "../views/SettingsView.vue";
 import MusicView from "../views/MusicView.vue";
+import SettingsView from "../views/SettingsView.vue";
 import ProfileView from "../views/ProfileView.vue";
 import AdminUsersView from "../views/AdminUsersView.vue";
+import AdminMusicView from "../views/AdminMusicView.vue";
+import AdminAnalyticsView from "../views/AdminAnalyticsView.vue";
+import AdminTeamsView from "../views/AdminTeamsView.vue";
 import SupervisorTasksView from "../views/SupervisorTasksView.vue";
 import GuestDemoView from "../views/GuestDemoView.vue";
 
@@ -78,9 +81,33 @@ const router = createRouter({
           meta: { allowedRoles: ["Supervisor"] },
         },
         {
+          path: "personal-tasks",
+          name: "supervisor-personal-tasks",
+          component: TasksView,
+          meta: { allowedRoles: ["Supervisor"] },
+        },
+        {
           path: "users",
           name: "admin-users",
           component: AdminUsersView,
+          meta: { allowedRoles: ["Admin"] },
+        },
+        {
+          path: "analytics",
+          name: "admin-analytics",
+          component: AdminAnalyticsView,
+          meta: { allowedRoles: ["Admin"] },
+        },
+        {
+          path: "teams",
+          name: "admin-teams",
+          component: AdminTeamsView,
+          meta: { allowedRoles: ["Admin"] },
+        },
+        {
+          path: "music-management",
+          name: "admin-music",
+          component: AdminMusicView,
           meta: { allowedRoles: ["Admin"] },
         },
         {
@@ -93,6 +120,7 @@ const router = createRouter({
           path: "music",
           name: "music",
           component: MusicView,
+          meta: { allowedRoles: ["Member", "Supervisor"] },
         },
         {
           path: "settings",
@@ -144,14 +172,6 @@ router.beforeEach(async (to) => {
   }
 
   return true;
-});
-
-window.addEventListener("auth:unauthorized", () => {
-  useAuthStore().logout();
-
-  if (router.currentRoute.value.name !== "login") {
-    void router.replace({ name: "login" });
-  }
 });
 
 export default router;

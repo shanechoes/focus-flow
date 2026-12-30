@@ -10,7 +10,7 @@ import { existsSync, unlinkSync } from 'fs';
 import { extname, resolve } from 'path';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 
 import {
   Task,
@@ -52,7 +52,18 @@ export class TasksService {
       .createQueryBuilder('task')
       .where(
         role === UserRole.SUPERVISOR
-          ? 'task.supervisor_id = :userId'
+          ? filters.scope === 'personal'
+            ? 'task.user_id = :userId AND task.supervisor_id IS NULL'
+            : `(
+                task.supervisor_id = :userId OR
+                task.user_id IN (
+                  SELECT teamMember.id
+                  FROM users teamMember
+                  INNER JOIN supervisor_teams assignedTeam
+                    ON assignedTeam.id = teamMember.team_id
+                  WHERE assignedTeam.supervisor_id = :userId
+                )
+              )`
           : 'task.user_id = :userId',
         { userId },
       );
@@ -163,12 +174,13 @@ export class TasksService {
     includeNotificationSupervisors = false,
   ) {
     const task = await this.taskRepository.findOne({
-      where: {
-        id,
-        ...(role === UserRole.SUPERVISOR
-          ? { supervisorId: userId }
-          : { userId }),
-      },
+      where:
+        role === UserRole.SUPERVISOR
+          ? [
+              { id, supervisorId: userId },
+              { id, userId, supervisorId: IsNull() },
+            ]
+          : { id, userId },
       relations: includeNotificationSupervisors
         ? { notificationSupervisors: true }
         : undefined,
@@ -292,27 +304,33 @@ export class TasksService {
     let task: Task;
 
     if (role === UserRole.SUPERVISOR) {
-      if (!assigneeId) {
-        throw new BadRequestException('Pilih anggota untuk tugas ini.');
-      }
+      if (assigneeId === undefined) {
+        task = this.taskRepository.create({
+          ...taskFields,
+          userId,
+          supervisorId: null,
+          supervisorEmail: null,
+          notificationSupervisors: [],
+        });
+      } else {
+        const assignee = await this.usersService.findById(assigneeId);
+        if (!assignee || assignee.role !== UserRole.MEMBER) {
+          throw new BadRequestException('Anggota yang dipilih tidak valid.');
+        }
 
-      const assignee = await this.usersService.findById(assigneeId);
-      if (!assignee || assignee.role !== UserRole.MEMBER) {
-        throw new BadRequestException('Anggota yang dipilih tidak valid.');
-      }
+        const supervisor = await this.usersService.findById(userId);
+        if (!supervisor) {
+          throw new NotFoundException('Atasan tidak ditemukan.');
+        }
 
-      const supervisor = await this.usersService.findById(userId);
-      if (!supervisor) {
-        throw new NotFoundException('Atasan tidak ditemukan.');
+        task = this.taskRepository.create({
+          ...taskFields,
+          userId: assignee.id,
+          supervisorId: userId,
+          supervisorEmail: taskFields.supervisorEmail ?? supervisor.email,
+          notificationSupervisors,
+        });
       }
-
-      task = this.taskRepository.create({
-        ...taskFields,
-        userId: assignee.id,
-        supervisorId: userId,
-        supervisorEmail: taskFields.supervisorEmail ?? supervisor.email,
-        notificationSupervisors,
-      });
     } else {
       if (assigneeId !== undefined) {
         throw new ForbiddenException(
@@ -404,11 +422,10 @@ export class TasksService {
     userId: number,
     role: UserRole,
   ) {
-    if (role === UserRole.SUPERVISOR) {
-      throw new ForbiddenException('Atasan tidak dapat menyelesaikan tugas anggota.');
-    }
-
     const task = await this.findOne(id, userId, role, true);
+    if (role === UserRole.SUPERVISOR) {
+      this.assertPersonalSupervisorTask(task, userId);
+    }
     const shouldNotifySupervisor =
       role === UserRole.MEMBER &&
       task.status !== TaskStatus.COMPLETED &&
@@ -455,11 +472,10 @@ export class TasksService {
 
   // 6. Memulai tugas
   async start(id: number, userId: number, role: UserRole) {
-    if (role === UserRole.SUPERVISOR) {
-      throw new ForbiddenException('Atasan tidak dapat memulai tugas anggota.');
-    }
-
     const task = await this.findOne(id, userId, role);
+    if (role === UserRole.SUPERVISOR) {
+      this.assertPersonalSupervisorTask(task, userId);
+    }
 
     if (task.status !== TaskStatus.PENDING) {
       throw new BadRequestException('Hanya tugas Pending yang dapat dimulai.');
@@ -474,11 +490,10 @@ export class TasksService {
 
   // 7. Mengembalikan tugas ke Pending
   async restore(id: number, userId: number, role: UserRole) {
-    if (role === UserRole.SUPERVISOR) {
-      throw new ForbiddenException('Atasan tidak dapat memulihkan tugas anggota.');
-    }
-
     const task = await this.findOne(id, userId, role);
+    if (role === UserRole.SUPERVISOR) {
+      this.assertPersonalSupervisorTask(task, userId);
+    }
 
     task.status = TaskStatus.PENDING;
     task.completedAt = null;
@@ -499,5 +514,13 @@ export class TasksService {
     return {
       message: 'Tugas berhasil dihapus',
     };
+  }
+
+  private assertPersonalSupervisorTask(task: Task, userId: number) {
+    if (task.userId !== userId || task.supervisorId !== null) {
+      throw new ForbiddenException(
+        'Atasan hanya dapat mengubah status task pribadinya.',
+      );
+    }
   }
 }

@@ -14,13 +14,16 @@ export class TaskNotificationService {
     task: Task,
     employeeEmail: string,
   ): Promise<void> {
+    const selectedSupervisorEmails =
+      task.notificationSupervisors?.map((supervisor) => supervisor.email) ?? [];
+    const recipientEmails =
+      selectedSupervisorEmails.length > 0
+        ? selectedSupervisorEmails
+        : task.supervisorEmail
+          ? [task.supervisorEmail]
+          : [];
     const supervisorEmails = [
-      ...new Set([
-        ...(task.notificationSupervisors ?? []).map(
-          (supervisor) => supervisor.email,
-        ),
-        ...(task.supervisorEmail ? [task.supervisorEmail] : []),
-      ]),
+      ...new Set(recipientEmails),
     ];
 
     if (supervisorEmails.length === 0) {

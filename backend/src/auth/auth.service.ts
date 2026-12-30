@@ -42,6 +42,8 @@ export class AuthService {
       );
     }
 
+    await this.usersService.recordSuccessfulLogin(user.id);
+
     // 5. Buat payload JWT
     const payload = {
       sub: user.id,

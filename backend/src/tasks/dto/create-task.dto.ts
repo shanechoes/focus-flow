@@ -6,11 +6,11 @@ import {
   IsEnum,
   IsEmail,
   IsInt,
+  IsArray,
+  ArrayUnique,
   MaxLength,
   IsDateString,
   Min,
-  IsArray,
-  ArrayUnique,
 } from 'class-validator';
 
 import { TaskPriority } from '../../entities/task.entity';

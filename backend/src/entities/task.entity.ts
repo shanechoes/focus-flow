@@ -89,7 +89,10 @@ export class Task {
   @JoinTable({
     name: 'task_notification_supervisors',
     joinColumn: { name: 'task_id', referencedColumnName: 'id' },
-    inverseJoinColumn: { name: 'supervisor_id', referencedColumnName: 'id' },
+    inverseJoinColumn: {
+      name: 'supervisor_id',
+      referencedColumnName: 'id',
+    },
   })
   notificationSupervisors: User[];
 }

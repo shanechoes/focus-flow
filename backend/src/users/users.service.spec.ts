@@ -4,6 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { compare, hash } from 'bcryptjs';
 import { TaskStatus } from '../entities/task.entity';
 import { User, UserRole } from '../entities/user.entity';
+import { SupervisorTeam } from '../entities/supervisor-team.entity';
 import { UsersService } from './users.service';
 
 describe('UsersService', () => {
@@ -12,8 +13,13 @@ describe('UsersService', () => {
     count: jest.Mock;
     find: jest.Mock;
     findOne: jest.Mock;
+    create: jest.Mock;
     save: jest.Mock;
+    update: jest.Mock;
     manager: { transaction: jest.Mock };
+  };
+  let teamRepository: {
+    count: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -21,8 +27,13 @@ describe('UsersService', () => {
       count: jest.fn(),
       find: jest.fn(),
       findOne: jest.fn(),
+      create: jest.fn((user) => user),
       save: jest.fn(),
+      update: jest.fn(),
       manager: { transaction: jest.fn() },
+    };
+    teamRepository = {
+      count: jest.fn().mockResolvedValue(0),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -32,6 +43,10 @@ describe('UsersService', () => {
           provide: getRepositoryToken(User),
           useValue: userRepository,
         },
+        {
+          provide: getRepositoryToken(SupervisorTeam),
+          useValue: teamRepository,
+        },
       ],
     }).compile();
 
@@ -40,6 +55,18 @@ describe('UsersService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  it('lists supervisors with only their public contact fields', async () => {
+    userRepository.find.mockResolvedValue([]);
+
+    await service.findSupervisors();
+
+    expect(userRepository.find).toHaveBeenCalledWith({
+      where: { role: UserRole.SUPERVISOR },
+      select: { id: true, name: true, email: true },
+      order: { name: 'ASC' },
+    });
   });
 
   it('includes the profile photo path in the admin user list', async () => {
@@ -52,6 +79,51 @@ describe('UsersService', () => {
         select: expect.objectContaining({ profilePhoto: true }),
       }),
     );
+  });
+
+  it('creates an admin-managed account with a hashed password and selected role', async () => {
+    const savedUser = {
+      id: 8,
+      name: 'New Supervisor',
+      email: 'supervisor@example.com',
+      role: UserRole.SUPERVISOR,
+      password: 'hashed-password',
+    };
+    userRepository.findOne.mockResolvedValue(null);
+    userRepository.save.mockResolvedValue(savedUser);
+
+    await expect(
+      service.createAdminUser({
+        name: ' New Supervisor ',
+        email: 'supervisor@example.com',
+        password: 'starting-password',
+        role: UserRole.SUPERVISOR,
+      }),
+    ).resolves.toEqual({
+      id: 8,
+      name: 'New Supervisor',
+      email: 'supervisor@example.com',
+      role: UserRole.SUPERVISOR,
+    });
+
+    const createdUser = userRepository.create.mock.calls[0][0];
+    expect(createdUser.name).toBe('New Supervisor');
+    expect(createdUser.role).toBe(UserRole.SUPERVISOR);
+    expect(await compare('starting-password', createdUser.password)).toBe(true);
+    expect(userRepository.save).toHaveBeenCalledWith(createdUser);
+  });
+
+  it('rejects admin account creation when the email is already registered', async () => {
+    userRepository.findOne.mockResolvedValue({ id: 3 });
+
+    await expect(
+      service.createAdminUser({
+        name: 'New Member',
+        email: 'taken@example.com',
+        password: 'starting-password',
+      }),
+    ).rejects.toThrow('Email sudah terdaftar');
+    expect(userRepository.save).not.toHaveBeenCalled();
   });
 
   it('updates the profile name and email', async () => {
@@ -152,6 +224,30 @@ describe('UsersService', () => {
       email: 'member@example.com',
       role: UserRole.SUPERVISOR,
     });
+  });
+
+  it('prevents demoting a supervisor who still leads a team', async () => {
+    userRepository.findOne.mockResolvedValue({
+      id: 3,
+      role: UserRole.SUPERVISOR,
+    });
+    teamRepository.count.mockResolvedValue(1);
+
+    await expect(
+      service.updateRole(3, UserRole.MEMBER, 1),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(userRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('records the last successful login time', async () => {
+    userRepository.update.mockResolvedValue({ affected: 1 });
+
+    await service.recordSuccessfulLogin(4);
+
+    expect(userRepository.update).toHaveBeenCalledWith(
+      4,
+      expect.objectContaining({ lastLoginAt: expect.any(Date) }),
+    );
   });
 
   it('imports guest tasks into the new account in the registration transaction', async () => {

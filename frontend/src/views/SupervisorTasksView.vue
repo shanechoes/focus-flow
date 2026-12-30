@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { AxiosError } from 'axios';
 import api from '../services/api';
+import { useConfirmationStore } from '../stores/confirmation';
 
 interface Member {
   id: number;
@@ -27,6 +28,7 @@ interface TeamTask {
 
 const members = ref<Member[]>([]);
 const tasks = ref<TeamTask[]>([]);
+const confirmationStore = useConfirmationStore();
 const taskImageUrls = ref<Record<number, string>>({});
 const taskImagePaths = ref<Record<number, string>>({});
 const taskImageErrors = ref<Record<number, string>>({});
@@ -166,7 +168,7 @@ const loadPageData = async () => {
   try {
     const [membersResponse, tasksResponse] = await Promise.all([
       api.get('/users/team-members'),
-      api.get('/tasks'),
+      api.get('/tasks', { params: { scope: 'team' } }),
     ]);
     members.value = membersResponse.data;
     tasks.value = tasksResponse.data;
@@ -320,7 +322,13 @@ const retrySelectedTaskImage = () => {
 };
 
 const deleteTask = async (task: TeamTask) => {
-  if (!window.confirm(`Hapus tugas "${task.title}"?`)) return;
+  const confirmed = await confirmationStore.confirm({
+    title: 'Hapus tugas?',
+    message: `Tugas "${task.title}" akan dihapus permanen.`,
+    confirmText: 'Hapus tugas',
+    variant: 'danger',
+  });
+  if (!confirmed) return;
 
   deletingTaskId.value = task.id;
   errorMessage.value = '';
@@ -807,7 +815,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(45, 39, 35, 0.35);
+  background: var(--overlay-color);
 }
 
 .task-modal {

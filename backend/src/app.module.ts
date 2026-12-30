@@ -20,6 +20,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { MusicModule } from './music/music.module';
 import { MotivationsModule } from './motivations/motivations.module';
 import { SettingsModule } from './settings/settings.module';
+import { AdminAnalyticsModule } from './admin-analytics/admin-analytics.module';
   
 @Module({
   imports: [
@@ -71,6 +72,8 @@ import { SettingsModule } from './settings/settings.module';
     MotivationsModule,
 
     SettingsModule,
+
+    AdminAnalyticsModule,
   ],
 
   controllers: [AppController],

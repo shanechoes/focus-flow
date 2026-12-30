@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import {
   clearGuestTasks,
@@ -192,7 +192,7 @@ onMounted(() => {
     <header class="guest-header">
       <RouterLink class="brand" to="/login">
         <span class="brand-icon">🍅</span>
-        FocusFlow
+        VeloTask
       </RouterLink>
       <RouterLink class="sign-in" to="/login">Masuk</RouterLink>
     </header>
@@ -689,3 +689,4 @@ button:disabled {
   }
 }
 </style>
+

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { AxiosError } from "axios";
@@ -113,11 +113,44 @@ async function handleRegister() {
 <template>
   <main class="auth-page">
     <div class="auth-card">
+      <!-- LEFT PANEL -->
+      <section class="auth-decoration">
+        <div class="brand">
+          <span class="brand-icon">✓</span>
+          <span>FocusFlow</span>
+        </div>
+
+        <div class="decoration-content">
+          <span class="eyebrow">START YOUR JOURNEY</span>
+
+          <h1>
+            A fresh start
+            <span>begins here.</span>
+          </h1>
+
+          <p>
+            Build better habits, organize your daily activities, and make time
+            for what matters.
+          </p>
+
+          <div class="quote-card">
+            <span class="quote-icon">✦</span>
+            <p>"The secret of getting ahead is getting started."</p>
+            <small>— Mark Twain</small>
+          </div>
+        </div>
+
+        <div class="decoration-footer">
+          Create your own productivity journey. ✨
+        </div>
+      </section>
+
+      <!-- REGISTER FORM -->
       <section class="auth-form-section">
         <div class="auth-form">
-          <div class="auth-brand">
+          <div class="mobile-brand">
             <span class="brand-icon">✓</span>
-            FocusFlow
+            VeloTask
           </div>
 
           <span class="eyebrow">GET STARTED</span>
@@ -125,7 +158,7 @@ async function handleRegister() {
           <h2>Create your account</h2>
 
           <p class="form-description">
-            Join FocusFlow and start organizing your day.
+            Join VeloTask and start organizing your day.
           </p>
 
           <form @submit.prevent="handleRegister">
@@ -138,7 +171,6 @@ async function handleRegister() {
                 type="text"
                 placeholder="Enter your full name"
                 autocomplete="name"
-                autofocus
                 maxlength="100"
                 required
               />
@@ -218,7 +250,7 @@ async function handleRegister() {
           </p>
 
           <div class="auth-bottom">
-            FocusFlow © 2026 · Your productivity companion
+            VeloTask © 2026 · Your productivity companion
           </div>
         </div>
       </section>
@@ -240,16 +272,32 @@ async function handleRegister() {
 
 .auth-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 1020px;
   min-height: 680px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 22px;
   overflow: hidden;
   box-shadow: 0 20px 60px var(--shadow-color);
+}
+
+.auth-decoration {
+  padding: 42px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(145deg, var(--bg-accent), var(--bg-soft));
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-main);
+  font-size: 21px;
+  font-weight: 800;
 }
 
 .brand-icon {
@@ -265,16 +313,69 @@ async function handleRegister() {
   font-weight: 700;
 }
 
+.decoration-content {
+  max-width: 350px;
+}
+
 .eyebrow {
-  color: var(--accent-color);
+  color: var(--accent-hover);
   font-size: 10px;
   letter-spacing: 1.8px;
   font-weight: 800;
 }
 
+.decoration-content h1 {
+  color: var(--text-main);
+  font-size: 43px;
+  line-height: 1.2;
+  letter-spacing: -1.5px;
+  margin: 18px 0;
+}
+
+.decoration-content h1 span {
+  display: block;
+  color: var(--accent-color);
+}
+
+.decoration-content > p {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.quote-card {
+  margin-top: 40px;
+  padding: 22px;
+  border-radius: 15px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+}
+
+.quote-icon {
+  color: var(--accent-color);
+  font-size: 23px;
+}
+
+.quote-card p {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 10px 0;
+  font-style: italic;
+}
+
+.quote-card small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.decoration-footer {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .auth-form-section {
-  width: 100%;
-  padding: 40px 80px;
+  padding: 40px 55px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -286,14 +387,8 @@ async function handleRegister() {
   max-width: 360px;
 }
 
-.auth-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text-main);
-  font-size: 20px;
-  font-weight: 800;
-  margin-bottom: 35px;
+.mobile-brand {
+  display: none;
 }
 
 .auth-form h2 {
@@ -329,7 +424,7 @@ async function handleRegister() {
   border-radius: 10px;
   padding: 0 14px;
   outline: none;
-  background: var(--bg-soft);
+  background: var(--input-bg);
   color: var(--text-main);
   font-size: 12px;
   transition: 0.2s;
@@ -337,7 +432,8 @@ async function handleRegister() {
 
 .form-group input:focus {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 14%, transparent);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--accent-color) 14%, transparent);
 }
 
 .form-group input::placeholder {
@@ -381,13 +477,13 @@ async function handleRegister() {
 }
 
 .error-message {
-  color: var(--text-main);
-  background: var(--bg-accent);
+  color: var(--danger-color);
+  background: var(--danger-bg);
 }
 
 .success-message {
-  color: var(--text-secondary);
-  background: var(--bg-soft);
+  color: var(--success-color);
+  background: var(--success-bg);
 }
 
 .submit-button {
@@ -408,7 +504,7 @@ async function handleRegister() {
 }
 
 .submit-button:hover:not(:disabled) {
-  background: var(--accent-color);
+  background: var(--accent-hover);
   transform: translateY(-2px);
 }
 
@@ -457,8 +553,22 @@ async function handleRegister() {
     display: block;
   }
 
+  .auth-decoration {
+    display: none;
+  }
+
   .auth-form-section {
     padding: 35px 27px;
+  }
+
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-main);
+    font-weight: 800;
+    font-size: 20px;
+    margin-bottom: 35px;
   }
 
   .auth-form h2 {
@@ -466,3 +576,4 @@ async function handleRegister() {
   }
 }
 </style>
+

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+﻿import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import nodemailer from 'nodemailer';
 
@@ -14,13 +14,16 @@ export class TaskNotificationService {
     task: Task,
     employeeEmail: string,
   ): Promise<void> {
+    const selectedSupervisorEmails =
+      task.notificationSupervisors?.map((supervisor) => supervisor.email) ?? [];
+    const recipientEmails =
+      selectedSupervisorEmails.length > 0
+        ? selectedSupervisorEmails
+        : task.supervisorEmail
+          ? [task.supervisorEmail]
+          : [];
     const supervisorEmails = [
-      ...new Set([
-        ...(task.notificationSupervisors ?? []).map(
-          (supervisor) => supervisor.email,
-        ),
-        ...(task.supervisorEmail ? [task.supervisorEmail] : []),
-      ]),
+      ...new Set(recipientEmails),
     ];
 
     if (supervisorEmails.length === 0) {
@@ -64,8 +67,9 @@ export class TaskNotificationService {
         `Pegawai: ${employeeEmail}`,
         `Waktu selesai: ${completedAt.toLocaleString('id-ID')}`,
         '',
-        'Notifikasi otomatis dari FocusFlow.',
+        'Notifikasi otomatis dari VeloTask.',
       ].join('\n'),
     });
   }
 }
+

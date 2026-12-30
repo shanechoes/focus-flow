@@ -61,8 +61,8 @@ const loadProfilePhoto = async () => {
     profilePhotoUrl.value = nextPhotoUrl;
   } catch (error) {
     if (!(error instanceof AxiosError) || error.response?.status !== 404) {
-      console.error("Failed to load profile photo:", error);
-      photoErrorMessage.value = "Failed to load profile photo.";
+      console.error("Gagal mengambil foto profil:", error);
+      photoErrorMessage.value = "Gagal memuat foto profil.";
     }
   }
 };
@@ -73,8 +73,8 @@ const loadProfile = async () => {
     profile.value = response.data;
     await loadProfilePhoto();
   } catch (error) {
-    console.error("Failed to load profile:", error);
-    errorMessage.value = "Failed to load profile information.";
+    console.error("Gagal mengambil profil:", error);
+    errorMessage.value = "Gagal memuat informasi profil.";
   } finally {
     loading.value = false;
   }
@@ -639,7 +639,8 @@ onUnmounted(releaseProfilePhotoUrl);
 
 .profile-edit-form input:focus {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 14%, transparent);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--accent-color) 14%, transparent);
 }
 
 .profile-edit-actions {
@@ -660,7 +661,10 @@ onUnmounted(releaseProfilePhotoUrl);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
 }
 
 .action-button:hover:not(:disabled):not(.disabled) {
@@ -670,7 +674,7 @@ onUnmounted(releaseProfilePhotoUrl);
 .change-photo {
   background: var(--accent-color);
   border-color: var(--accent-color);
-  color: var(--bg-card);
+  color: var(--accent-contrast);
 }
 
 .change-photo:hover:not(.disabled) {
@@ -757,7 +761,8 @@ onUnmounted(releaseProfilePhotoUrl);
 
 .password-section input:focus {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 14%, transparent);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--accent-color) 14%, transparent);
 }
 
 .password-submit {

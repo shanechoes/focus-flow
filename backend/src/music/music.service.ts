@@ -5,16 +5,23 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import { existsSync, unlinkSync } from 'fs';
 import { extname, join, resolve } from 'path';
 
 import { Music, MusicType } from '../entities/music.entity';
+import { MusicPlaybackEvent } from '../entities/music-playback-event.entity';
+import { RecommendedPlaylist } from '../entities/recommended-playlist.entity';
+import { RecommendedPlaylistTrack } from '../entities/recommended-playlist-track.entity';
 import { ConfigService } from '@nestjs/config';
 import { UserRecentMusic } from '../entities/user-recent-music.entity';
 import { UserFavoriteMusic } from '../entities/user-favorite-music.entity';
 import { YouTubeSearchCache } from '../entities/youtube-search-cache.entity';
+
 import { FavoriteMusicDto } from './dto/favorite-music.dto';
+import { ManagePlaylistDto } from './dto/manage-playlist.dto';
+import { RecordPlaybackCompletedDto } from './dto/record-playback-completed.dto';
+
 import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
@@ -22,12 +29,26 @@ export class MusicService {
   constructor(
     @InjectRepository(Music)
     private readonly musicRepository: Repository<Music>,
+
     @InjectRepository(UserRecentMusic)
     private readonly recentRepository: Repository<UserRecentMusic>,
+
     @InjectRepository(UserFavoriteMusic)
     private readonly favoriteRepository: Repository<UserFavoriteMusic>,
+
     @InjectRepository(YouTubeSearchCache)
     private readonly cacheRepository: Repository<YouTubeSearchCache>,
+    
+    @InjectRepository(RecommendedPlaylist)
+    private readonly playlistRepository: Repository<RecommendedPlaylist>,
+
+    @InjectRepository(RecommendedPlaylistTrack)
+    private readonly playlistTrackRepository: Repository<RecommendedPlaylistTrack>,
+
+    @InjectRepository(MusicPlaybackEvent)
+    private readonly playbackEventRepository: Repository<MusicPlaybackEvent>,
+    
+    private readonly dataSource: DataSource,
     private readonly configService: ConfigService,
   ) {}
 
@@ -161,14 +182,32 @@ export class MusicService {
       where: { userId },
       order: { createdAt: 'DESC' },
     });
-    const localIds = favorites.filter((item) => item.musicType === 'my_music').map((item) => item.musicId).filter((id): id is number => id !== null);
-    const ownedMusic = localIds.length ? await this.musicRepository.find({ where: { id: In(localIds), userId, musicType: MusicType.UPLOADED } }) : [];
+    const localIds = favorites
+      .filter((item) => item.musicType === 'my_music')
+      .map((item) => item.musicId)
+      .filter((id): id is number => id !== null);
+    const ownedMusic = localIds.length
+      ? await this.musicRepository.find({
+          where: { id: In(localIds), userId, musicType: MusicType.UPLOADED },
+        })
+      : [];
     const ownedById = new Map(ownedMusic.map((item) => [item.id, item]));
     const result: Array<Record<string, unknown>> = [];
     for (const favorite of favorites) {
       if (favorite.musicType === 'my_music') {
-        const music = favorite.musicId ? ownedById.get(favorite.musicId) : undefined;
-        if (music) result.push({ ...favorite, musicType: 'my_music', musicId: music.id, videoId: null, title: music.title, channelName: 'Personal Music', thumbnailUrl: null });
+        const music = favorite.musicId
+          ? ownedById.get(favorite.musicId)
+          : undefined;
+        if (music)
+          result.push({
+            ...favorite,
+            musicType: 'my_music',
+            musicId: music.id,
+            videoId: null,
+            title: music.title,
+            channelName: 'Personal Music',
+            thumbnailUrl: null,
+          });
         continue;
       }
       result.push({ ...favorite, musicType: 'youtube', musicId: null });
@@ -177,14 +216,31 @@ export class MusicService {
   }
   async addFavorite(userId: number, item: FavoriteMusicDto) {
     if (item.musicType === 'my_music') {
-      const music = await this.musicRepository.findOne({ where: { id: item.musicId, userId, musicType: MusicType.UPLOADED } });
+      const music = await this.musicRepository.findOne({
+        where: { id: item.musicId, userId, musicType: MusicType.UPLOADED },
+      });
       if (!music) throw new NotFoundException('Musik milikmu tidak ditemukan.');
-      const existing = await this.favoriteRepository.findOne({ where: { userId, musicType: 'my_music', musicId: music.id } });
+      const existing = await this.favoriteRepository.findOne({
+        where: { userId, musicType: 'my_music', musicId: music.id },
+      });
       if (existing) return existing;
-      return this.favoriteRepository.save(this.favoriteRepository.create({ userId, musicType: 'my_music', musicId: music.id, videoId: null, title: music.title, channelName: 'Personal Music', thumbnailUrl: null }));
+      return this.favoriteRepository.save(
+        this.favoriteRepository.create({
+          userId,
+          musicType: 'my_music',
+          musicId: music.id,
+          videoId: null,
+          title: music.title,
+          channelName: 'Personal Music',
+          thumbnailUrl: null,
+        }),
+      );
     }
-    if (!item.videoId?.trim()) throw new BadRequestException('Video ID YouTube wajib diisi.');
-    const existing = await this.favoriteRepository.findOne({ where: { userId, videoId: item.videoId, musicType: 'youtube' } });
+    if (!item.videoId?.trim())
+      throw new BadRequestException('Video ID YouTube wajib diisi.');
+    const existing = await this.favoriteRepository.findOne({
+      where: { userId, videoId: item.videoId, musicType: 'youtube' },
+    });
     if (existing) return existing;
     return this.favoriteRepository.save(
       this.favoriteRepository.create({
@@ -216,6 +272,134 @@ export class MusicService {
         createdAt: 'ASC',
       },
     });
+  }
+
+  async getRecommendedPlaylists() {
+    return this.playlistRepository.find({
+      relations: { tracks: true },
+      order: {
+        createdAt: 'ASC',
+        tracks: { position: 'ASC' },
+      },
+    });
+  }
+
+  async createPlaylist(dto: ManagePlaylistDto) {
+    const playlistData = this.normalizePlaylist(dto);
+
+    return this.dataSource.transaction(async (manager) => {
+      const playlist = await manager.save(
+        RecommendedPlaylist,
+        manager.create(RecommendedPlaylist, {
+          name: playlistData.name,
+          description: playlistData.description,
+        }),
+      );
+      const tracks = playlistData.tracks.map((track, position) =>
+        manager.create(RecommendedPlaylistTrack, {
+          ...track,
+          playlistId: playlist.id,
+          position,
+        }),
+      );
+
+      await manager.save(RecommendedPlaylistTrack, tracks);
+      return { ...playlist, tracks };
+    });
+  }
+
+  async updatePlaylist(id: number, dto: ManagePlaylistDto) {
+    const playlistData = this.normalizePlaylist(dto);
+
+    return this.dataSource.transaction(async (manager) => {
+      const playlist = await manager.findOne(RecommendedPlaylist, {
+        where: { id },
+      });
+
+      if (!playlist) {
+        throw new NotFoundException('Playlist rekomendasi tidak ditemukan.');
+      }
+
+      playlist.name = playlistData.name;
+      playlist.description = playlistData.description;
+      await manager.save(RecommendedPlaylist, playlist);
+      await manager.delete(RecommendedPlaylistTrack, { playlistId: id });
+
+      const tracks = playlistData.tracks.map((track, position) =>
+        manager.create(RecommendedPlaylistTrack, {
+          ...track,
+          playlistId: id,
+          position,
+        }),
+      );
+      await manager.save(RecommendedPlaylistTrack, tracks);
+      return { ...playlist, tracks };
+    });
+  }
+
+  async deletePlaylist(id: number) {
+    const playlist = await this.playlistRepository.findOne({ where: { id } });
+
+    if (!playlist) {
+      throw new NotFoundException('Playlist rekomendasi tidak ditemukan.');
+    }
+
+    await this.playlistRepository.remove(playlist);
+    return { message: 'Playlist rekomendasi berhasil dihapus.' };
+  }
+
+  private normalizePlaylist(dto: ManagePlaylistDto) {
+    const name = dto.name?.trim();
+    const tracks = Array.isArray(dto.tracks) ? dto.tracks : [];
+
+    if (!name || name.length > 150) {
+      throw new BadRequestException('Nama playlist wajib diisi.');
+    }
+
+    if (tracks.length === 0) {
+      throw new BadRequestException(
+        'Playlist harus memiliki minimal satu lagu.',
+      );
+    }
+
+    const normalizedTracks = tracks.map((track) => ({
+      videoId: track.videoId?.trim(),
+      title: track.title?.trim(),
+      channelTitle: track.channelTitle?.trim(),
+      thumbnail: track.thumbnail?.trim() || null,
+    }));
+
+    if (
+      normalizedTracks.some(
+        (track) =>
+          !track.videoId ||
+          !/^[A-Za-z0-9_-]{11}$/.test(track.videoId) ||
+          !track.title ||
+          !track.channelTitle,
+      )
+    ) {
+      throw new BadRequestException('Data lagu playlist tidak valid.');
+    }
+
+    if (
+      new Set(normalizedTracks.map((track) => track.videoId)).size !==
+      normalizedTracks.length
+    ) {
+      throw new BadRequestException(
+        'Lagu yang sama tidak boleh ditambahkan dua kali.',
+      );
+    }
+
+    const description = dto.description?.trim() ?? '';
+    if (description.length > 500) {
+      throw new BadRequestException('Deskripsi maksimal 500 karakter.');
+    }
+
+    return {
+      name,
+      description: description || null,
+      tracks: normalizedTracks,
+    };
   }
 
   // Menampilkan musik milik pengguna
@@ -324,5 +508,79 @@ export class MusicService {
       filePath,
       contentType: contentTypes[extension] ?? 'application/octet-stream',
     };
+  }
+
+  async recordCompletedPlayback(
+    userId: number,
+    dto: RecordPlaybackCompletedDto,
+  ) {
+    if (dto.type === 'local') {
+      if (dto.playlistId !== undefined) {
+        throw new BadRequestException(
+          'Lagu lokal tidak dapat dikaitkan ke playlist rekomendasi.',
+        );
+      }
+
+      const music = await this.musicRepository.findOne({
+        where: { id: dto.musicId, musicType: MusicType.UPLOADED },
+      });
+
+      if (!music) {
+        throw new NotFoundException('Musik tidak ditemukan.');
+      }
+
+      if (music.userId !== userId) {
+        throw new ForbiddenException('Kamu tidak memiliki akses ke musik ini.');
+      }
+
+      await this.playbackEventRepository.save(
+        this.playbackEventRepository.create({
+          userId,
+          musicId: music.id,
+          videoId: null,
+          playlistId: null,
+          trackTitle: music.title,
+          artist: music.artist,
+          playlistName: null,
+        }),
+      );
+
+      return { message: 'Pemutaran selesai berhasil dicatat.' };
+    }
+
+    let trackTitle = dto.title.trim();
+    let artist = dto.artist?.trim() || null;
+    let playlistName: string | null = null;
+
+    if (dto.playlistId !== undefined) {
+      const playlistTrack = await this.playlistTrackRepository.findOne({
+        where: { playlistId: dto.playlistId, videoId: dto.videoId },
+        relations: { playlist: true },
+      });
+
+      if (!playlistTrack) {
+        throw new BadRequestException(
+          'Lagu tidak ditemukan di playlist tersebut.',
+        );
+      }
+
+      trackTitle = playlistTrack.title;
+      artist = playlistTrack.channelTitle;
+      playlistName = playlistTrack.playlist.name;
+    }
+
+    await this.playbackEventRepository.save(
+      this.playbackEventRepository.create({
+        userId,
+        musicId: null,
+        videoId: dto.videoId,
+        playlistId: dto.playlistId ?? null,
+        trackTitle,
+        artist,
+        playlistName,
+      }),
+    );
+
+    return { message: 'Pemutaran selesai berhasil dicatat.' };
   }
 }

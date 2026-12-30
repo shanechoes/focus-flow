@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { computed, ref, onMounted } from "vue";
 import api from "../services/api";
+import { useMusicStore } from "../stores/music";
+import { useAuthStore } from "../stores/auth";
 
 import {
   setTimerSoundEnabled,
@@ -22,6 +24,9 @@ interface PomodoroSettings {
 
 const loading = ref(true);
 const savingPomodoro = ref(false);
+const musicStore = useMusicStore();
+const authStore = useAuthStore();
+const isAdmin = computed(() => authStore.user?.role === "Admin");
 const savingTheme = ref(false);
 
 const savingSound = ref(false);
@@ -89,29 +94,29 @@ const loadSettings = async () => {
   errorMessage.value = "";
 
   try {
-    const [themeResponse, pomodoroResponse] = await Promise.all([
-      api.get("/settings"),
-      api.get("/pomodoro/settings"),
-    ]);
+    const themeResponse = await api.get("/settings");
 
     theme.value = themeResponse.data.theme;
     applyTheme(theme.value);
 
-    const loadedSettings = pomodoroResponse.data;
-    const customSettings = loadedSettings.customSettings ?? loadedSettings;
-    const timerPreset = loadedSettings.timerPreset as TimerPreset;
-    savedCustomSettings.value = {
-      focusDuration: customSettings.focusDuration,
-      shortBreakDuration: customSettings.shortBreakDuration,
-      longBreakDuration: customSettings.longBreakDuration,
-      sessionsBeforeLongBreak: customSettings.sessionsBeforeLongBreak,
-    };
-    pomodoroSettings.value = {
-      timerPreset,
-      ...(timerPreset === "Custom"
-        ? savedCustomSettings.value
-        : presetConfigurations[timerPreset]),
-    };
+    if (!isAdmin.value) {
+      const pomodoroResponse = await api.get("/pomodoro/settings");
+      const loadedSettings = pomodoroResponse.data;
+      const customSettings = loadedSettings.customSettings ?? loadedSettings;
+      const timerPreset = loadedSettings.timerPreset as TimerPreset;
+      savedCustomSettings.value = {
+        focusDuration: customSettings.focusDuration,
+        shortBreakDuration: customSettings.shortBreakDuration,
+        longBreakDuration: customSettings.longBreakDuration,
+        sessionsBeforeLongBreak: customSettings.sessionsBeforeLongBreak,
+      };
+      pomodoroSettings.value = {
+        timerPreset,
+        ...(timerPreset === "Custom"
+          ? savedCustomSettings.value
+          : presetConfigurations[timerPreset]),
+      };
+    }
   } catch (error) {
     console.error("Failed to load settings:", error);
     errorMessage.value = "Failed to load settings. Please try again.";
@@ -317,7 +322,9 @@ const testSound = async () => {
 
 onMounted(() => {
   loadSettings();
-  loadSoundSettings();
+  if (!isAdmin.value) {
+    loadSoundSettings();
+  }
 });
 </script>
 
@@ -328,7 +335,7 @@ onMounted(() => {
       <div>
         <p class="eyebrow">PERSONALIZE YOUR EXPERIENCE</p>
         <h1>Settings</h1>
-        <p class="subtitle">Manage your preferences and customize FocusFlow.</p>
+        <p class="subtitle">Manage your preferences and customize VeloTask.</p>
       </div>
 
       <button class="refresh-button" @click="loadSettings" :disabled="loading">
@@ -350,7 +357,7 @@ onMounted(() => {
       </div>
 
       <!-- POMODORO SETTINGS -->
-      <section class="settings-section">
+      <section v-if="!isAdmin" class="settings-section">
         <div class="section-heading">
           <div>
             <h2>Pomodoro Settings</h2>
@@ -549,7 +556,7 @@ onMounted(() => {
       </section>
 
       <!-- SOUND SETTINGS -->
-      <section class="settings-section">
+      <section v-if="!isAdmin" class="settings-section">
         <div class="section-heading">
           <div>
             <h2>Sound Settings</h2>
@@ -1318,3 +1325,4 @@ onMounted(() => {
   }
 }
 </style>
+

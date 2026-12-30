@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { useMusicStore } from './music';
 
 export type UserRole = 'Admin' | 'Supervisor' | 'Member';
 
@@ -24,6 +25,7 @@ export const useAuthStore = defineStore('auth', {
       this.user = user;
 
       localStorage.setItem('access_token', token);
+      useMusicStore().restoreLastPlayedMusic(user.userId);
     },
 
     setUser(user: User) {
@@ -31,6 +33,7 @@ export const useAuthStore = defineStore('auth', {
     },
 
     logout() {
+      useMusicStore().deactivateUser();
       this.token = null;
       this.user = null;
 

@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, In, LessThan } from 'typeorm';
+import { Repository, In } from 'typeorm';
 
 import {
   PomodoroSession,
@@ -252,9 +252,6 @@ export class PomodoroService {
     return {
       ...session,
       remainingSeconds: this.getRemainingSeconds(session),
-      ...(session.sessionType !== SessionType.FOCUS
-        ? { continuationTaskId: await this.getContinuationTaskId(session) }
-        : {}),
     };
   }
 
@@ -440,9 +437,6 @@ export class PomodoroService {
       message: 'Sesi berhasil diselesaikan.',
       session,
       nextBreakType,
-      ...(session.sessionType !== SessionType.FOCUS
-        ? { continuationTaskId: await this.getContinuationTaskId(session) }
-        : {}),
     };
   }
 
@@ -575,26 +569,5 @@ export class PomodoroService {
     }
 
     return queryBuilder.getCount();
-  }
-
-  private async getContinuationTaskId(
-    breakSession: PomodoroSession,
-  ): Promise<number | null> {
-    const previousSession = await this.sessionRepository.findOne({
-      where: {
-        userId: breakSession.userId,
-        id: LessThan(breakSession.id),
-      },
-      order: { id: 'DESC' },
-    });
-
-    if (
-      previousSession?.sessionType !== SessionType.FOCUS ||
-      previousSession.status !== SessionStatus.COMPLETED
-    ) {
-      return null;
-    }
-
-    return previousSession.taskId;
   }
 }

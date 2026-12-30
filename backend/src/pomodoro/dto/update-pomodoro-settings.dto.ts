@@ -18,7 +18,7 @@ export class UpdatePomodoroSettingsDto {
   @Min(1)
   @Max(180)
   @ApiPropertyOptional({
-    description: 'Durasi fokus dalam menit (1�180).',
+    description: 'Durasi fokus dalam menit (1?180).',
     type: Number,
     minimum: 1,
     maximum: 180,
@@ -31,7 +31,7 @@ export class UpdatePomodoroSettingsDto {
   @Min(1)
   @Max(60)
   @ApiPropertyOptional({
-    description: 'Durasi istirahat pendek dalam menit (1�60).',
+    description: 'Durasi istirahat pendek dalam menit (1?60).',
     type: Number,
     minimum: 1,
     maximum: 60,
@@ -44,7 +44,7 @@ export class UpdatePomodoroSettingsDto {
   @Min(1)
   @Max(120)
   @ApiPropertyOptional({
-    description: 'Durasi istirahat panjang dalam menit (1�120).',
+    description: 'Durasi istirahat panjang dalam menit (1?120).',
     type: Number,
     minimum: 1,
     maximum: 120,
@@ -57,7 +57,7 @@ export class UpdatePomodoroSettingsDto {
   @Min(1)
   @Max(10)
   @ApiPropertyOptional({
-    description: 'Jumlah sesi fokus sebelum istirahat panjang (1�10).',
+    description: 'Jumlah sesi fokus sebelum istirahat panjang (1?10).',
     type: Number,
     minimum: 1,
     maximum: 10,

@@ -1,7 +1,8 @@
 ﻿<script setup lang="ts">
-import { ref, onMounted, computed, watch } from "vue";
+import { ref, onMounted, computed, nextTick, watch } from "vue";
 import api from "../services/api";
 import { useMusicStore } from "../stores/music";
+import { useConfirmationStore } from "../stores/confirmation";
 
 interface MusicItem {
   id: number | string;
@@ -17,8 +18,18 @@ interface MusicItem {
   createdAt?: string | Date;
 }
 
-const activeTab = ref<"youtube" | "favorites" | "my">("youtube");
+const activeTab = ref<"youtube" | "favorites" | "recommended" | "my">(
+  "youtube",
+);
+interface RecommendedPlaylist {
+  id: number;
+  name: string;
+  description: string | null;
+  tracks: MusicItem[];
+}
+
 const musicStore = useMusicStore();
+const confirmationStore = useConfirmationStore();
 
 const keyword = ref("");
 const youtubeResults = ref<MusicItem[]>([]);
@@ -63,6 +74,9 @@ const filteredFavorites = computed(() => {
         : a.title.localeCompare(b.title),
   );
 });
+const recommendedPlaylists = ref<RecommendedPlaylist[]>([]);
+const selectedPlaylist = ref<RecommendedPlaylist | null>(null);
+const playlistCloseButton = ref<HTMLButtonElement | null>(null);
 
 const loading = ref(false);
 const hasSearched = ref(false);
@@ -89,6 +103,12 @@ function notify(message: string, isError = false) {
     toastTimer = undefined;
   }, 3000);
 }
+
+watch(selectedPlaylist, async (playlist) => {
+  if (!playlist) return;
+  await nextTick();
+  playlistCloseButton.value?.focus();
+});
 
 async function searchYouTube() {
   if (keyword.value.trim().length < 2) {
@@ -244,6 +264,37 @@ async function loadMyMusic() {
   }
 }
 
+async function loadRecommendedPlaylists() {
+  try {
+    const response = await api.get("/music/playlists");
+    recommendedPlaylists.value = response.data;
+  } catch (error: any) {
+    errorMessage.value =
+      error.response?.data?.message ?? "Failed to load recommended playlists.";
+  }
+}
+
+function playRecommendedPlaylist(
+  playlist: RecommendedPlaylist,
+  startIndex = 0,
+) {
+  const queue = playlist.tracks.map((track) => ({
+    id: track.videoId ?? "",
+    title: track.title,
+    artist: track.channelTitle ?? "YouTube",
+    type: "youtube" as const,
+    thumbnail: track.thumbnail ?? null,
+    videoId: track.videoId,
+    playlistId: playlist.id,
+  }));
+  musicStore.playQueue(queue, startIndex);
+}
+
+function playSelectedPlaylist(startIndex = 0) {
+  if (!selectedPlaylist.value) return;
+  playRecommendedPlaylist(selectedPlaylist.value, startIndex);
+}
+
 async function uploadMusic(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -294,7 +345,13 @@ function playLocalMusic(item: MusicItem) {
 }
 
 async function deleteMusic(item: MusicItem) {
-  if (!window.confirm(`Delete "${item.title}"?`)) return;
+  const confirmed = await confirmationStore.confirm({
+    title: "Hapus musik?",
+    message: `"${item.title}" akan dihapus permanen dari koleksi musikmu.`,
+    confirmText: "Hapus musik",
+    variant: "danger",
+  });
+  if (!confirmed) return;
 
   try {
     await api.delete(`/music/${item.id}`);
@@ -318,6 +375,7 @@ onMounted(() => {
   void loadMyMusic();
   void loadRecent();
   void loadFavorites();
+  void loadRecommendedPlaylists();
 });
 </script>
 
@@ -337,6 +395,13 @@ onMounted(() => {
         @click="activeTab = 'youtube'"
       >
         Search
+      </button>
+
+      <button
+        :class="{ active: activeTab === 'recommended' }"
+        @click="activeTab = 'recommended'"
+      >
+        Recommended
       </button>
 
       <button
@@ -542,6 +607,53 @@ onMounted(() => {
       <p v-else class="empty-state">No favorite music yet.</p>
     </section>
 
+    <section v-else-if="activeTab === 'recommended'" class="music-section">
+      <div v-if="recommendedPlaylists.length" class="playlist-grid">
+        <article
+          v-for="playlist in recommendedPlaylists"
+          :key="playlist.id"
+          class="recommended-playlist"
+        >
+          <button
+            class="playlist-open"
+            type="button"
+            :aria-label="`Lihat playlist ${playlist.name}`"
+            @click="selectedPlaylist = playlist"
+          >
+            <div class="playlist-cover" aria-hidden="true">
+              <div
+                v-for="track in playlist.tracks.slice(0, 4)"
+                :key="track.videoId"
+                class="cover-tile"
+              >
+                <img v-if="track.thumbnail" :src="track.thumbnail" alt="" />
+                <span v-else>♫</span>
+              </div>
+            </div>
+            <div class="playlist-copy">
+              <h2>{{ playlist.name }}</h2>
+              <p>{{ playlist.description || "Direkomendasikan untukmu" }}</p>
+            </div>
+          </button>
+          <div class="playlist-footer">
+            <span>Playlist · {{ playlist.tracks.length }} lagu</span>
+            <button
+              class="playlist-play"
+              type="button"
+              :aria-label="`Putar playlist ${playlist.name}`"
+              @click="playRecommendedPlaylist(playlist)"
+            >
+              ▶
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <p v-else class="empty-state">
+        No recommended playlists are available yet.
+      </p>
+    </section>
+
     <section v-else class="music-section">
       <div class="upload-card">
         <div>
@@ -632,6 +744,82 @@ onMounted(() => {
         }}
       </p>
     </section>
+
+    <Teleport to="body">
+      <div
+        v-if="selectedPlaylist"
+        class="playlist-modal-backdrop"
+        @click.self="selectedPlaylist = null"
+      >
+        <section
+          class="playlist-detail"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="playlist-detail-title"
+          tabindex="-1"
+          @keydown.esc.stop.prevent="selectedPlaylist = null"
+        >
+          <button
+            ref="playlistCloseButton"
+            class="playlist-close"
+            type="button"
+            aria-label="Tutup detail playlist"
+            @click="selectedPlaylist = null"
+          >
+            ×
+          </button>
+          <div class="playlist-detail-heading">
+            <div class="playlist-cover detail-cover" aria-hidden="true">
+              <div
+                v-for="track in selectedPlaylist.tracks.slice(0, 4)"
+                :key="track.videoId"
+                class="cover-tile"
+              >
+                <img v-if="track.thumbnail" :src="track.thumbnail" alt="" />
+                <span v-else>♫</span>
+              </div>
+            </div>
+            <div class="playlist-detail-copy">
+              <p class="eyebrow">PLAYLIST REKOMENDASI</p>
+              <h2 id="playlist-detail-title">{{ selectedPlaylist.name }}</h2>
+              <p>{{ selectedPlaylist.description || "Direkomendasikan untukmu" }}</p>
+              <span>{{ selectedPlaylist.tracks.length }} lagu</span>
+              <button
+                class="play-all-button"
+                type="button"
+                @click="playSelectedPlaylist()"
+              >
+                ▶ Putar semua
+              </button>
+            </div>
+          </div>
+
+          <div class="playlist-track-list">
+            <article
+              v-for="(track, index) in selectedPlaylist.tracks"
+              :key="track.videoId"
+              class="playlist-track"
+            >
+              <span class="playlist-track-number">{{ index + 1 }}</span>
+              <img v-if="track.thumbnail" :src="track.thumbnail" :alt="track.title" />
+              <div v-else class="playlist-track-placeholder">♫</div>
+              <div class="playlist-track-copy">
+                <strong>{{ track.title }}</strong>
+                <span>{{ track.channelTitle }}</span>
+              </div>
+              <button
+                type="button"
+                class="playlist-track-play"
+                :aria-label="`Putar ${track.title}`"
+                @click="playSelectedPlaylist(index)"
+              >
+                ▶
+              </button>
+            </article>
+          </div>
+        </section>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -743,6 +931,293 @@ onMounted(() => {
   border-radius: 12px;
   padding: 17px;
   margin-bottom: 18px;
+}
+
+.playlist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 12px;
+}
+
+.recommended-playlist {
+  min-width: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 12px;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.recommended-playlist:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px var(--shadow-color);
+}
+
+.playlist-cover {
+  aspect-ratio: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--bg-accent);
+}
+
+.playlist-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.playlist-open:focus-visible,
+.playlist-play:focus-visible,
+.playlist-track-play:focus-visible,
+.playlist-close:focus-visible {
+  outline: 2px solid var(--accent-color);
+  outline-offset: 3px;
+}
+
+.cover-tile {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--bg-soft);
+  color: var(--accent-color);
+  font-size: 24px;
+}
+
+.cover-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.playlist-copy {
+  min-width: 0;
+  padding: 11px 2px 2px;
+}
+
+.playlist-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px;
+}
+
+.playlist-footer > span {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.playlist-copy h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-main);
+  font-size: 13px;
+  line-height: 1.35;
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.playlist-copy p {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.35;
+  margin: 0 0 5px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.playlist-play {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent-color);
+  color: var(--accent-contrast);
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 4px 10px var(--shadow-color);
+}
+
+.playlist-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3100;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: var(--overlay-color);
+  backdrop-filter: blur(4px);
+}
+
+.playlist-detail {
+  position: relative;
+  width: min(100%, 680px);
+  max-height: min(88vh, 820px);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  background: var(--bg-card);
+  color: var(--text-main);
+  box-shadow: 0 24px 80px var(--shadow-color);
+}
+
+.playlist-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-soft);
+  color: var(--text-main);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.playlist-detail-heading {
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  padding: 6px 36px 18px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.detail-cover {
+  width: 150px;
+  flex-shrink: 0;
+}
+
+.playlist-detail-copy {
+  min-width: 0;
+}
+
+.playlist-detail-copy .eyebrow {
+  margin-bottom: 8px;
+}
+
+.playlist-detail-copy h2 {
+  margin: 0 0 7px;
+  color: var(--text-main);
+  font-size: 22px;
+  overflow-wrap: anywhere;
+}
+
+.playlist-detail-copy > p:not(.eyebrow) {
+  margin: 0 0 7px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.playlist-detail-copy > span {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+
+.play-all-button {
+  display: block;
+  margin-top: 12px;
+  padding: 9px 13px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--accent-color);
+  color: var(--accent-contrast);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.playlist-track-list {
+  margin-top: 10px;
+}
+
+.playlist-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.playlist-track:last-child {
+  border-bottom: 0;
+}
+
+.playlist-track-number {
+  width: 20px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  text-align: center;
+  font-size: 10px;
+}
+
+.playlist-track > img,
+.playlist-track-placeholder {
+  width: 48px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.playlist-track-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--bg-accent);
+  color: var(--accent-color);
+}
+
+.playlist-track-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+}
+
+.playlist-track-copy strong {
+  overflow: hidden;
+  color: var(--text-main);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.playlist-track-copy span {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+}
+
+.playlist-track-play {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg-accent);
+  color: var(--accent-color);
+  cursor: pointer;
 }
 
 .upload-card {
@@ -1105,12 +1580,41 @@ onMounted(() => {
     align-items: stretch;
   }
 
+  .playlist-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
   .music-item {
     flex-wrap: wrap;
   }
 
   .music-item button {
     margin-left: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .playlist-modal-backdrop {
+    padding: 8px;
+  }
+
+  .playlist-detail {
+    padding: 17px;
+  }
+
+  .playlist-detail-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    padding-right: 28px;
+  }
+
+  .detail-cover {
+    width: 112px;
+  }
+
+  .playlist-detail-copy h2 {
+    font-size: 18px;
   }
 }
 </style>

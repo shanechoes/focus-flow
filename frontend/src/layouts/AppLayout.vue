@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from "vue";
 import { useRoute } from "vue-router";
 import { AxiosError } from "axios";
@@ -6,6 +6,7 @@ import api from "../services/api";
 import { useMusicStore } from "../stores/music";
 import { useMotivationStore } from "../stores/motivation";
 import GlobalMusicPlayer from "../components/GlobalMusicPlayer.vue";
+import ConfirmationDialog from "../components/ConfirmationDialog.vue";
 import { useAuthStore } from "../stores/auth";
 
 import {
@@ -46,7 +47,7 @@ const isMusicPlaying = computed(() => musicStore.isPlaying);
 
 const dailyMotivation = ref<DailyMotivation>({
   quote: "Small steps every day lead to big results.",
-  author: "FocusFlow",
+  author: "VeloTask",
 });
 const authStore = useAuthStore();
 
@@ -159,6 +160,15 @@ const syncMiniMusicWithTimer = (running: boolean) => {
     musicStore.setPlayingStatus(running);
   }
 };
+
+watch(
+  () => musicStore.syncWithTimer,
+  (enabled) => {
+    if (enabled && miniSession.value) {
+      syncMiniMusicWithTimer(miniSession.value.status === "Running");
+    }
+  },
+);
 
 const miniTaskId = computed(() =>
   miniSession.value?.sessionType === "Focus"
@@ -594,7 +604,7 @@ onUnmounted(() => {
       <div class="brand">
         <div class="brand-icon">🍅</div>
         <div>
-          <h2>FocusFlow</h2>
+          <h2>VeloTask</h2>
           <p>Stay focused, stay productive</p>
         </div>
       </div>
@@ -632,12 +642,48 @@ onUnmounted(() => {
         </RouterLink>
 
         <RouterLink
+          v-if="authStore.user?.role === 'Supervisor'"
+          to="/dashboard/personal-tasks"
+          class="nav-item"
+        >
+          <span>✓</span>
+          Personal Tasks
+        </RouterLink>
+
+        <RouterLink
+          v-if="authStore.user?.role === 'Admin'"
+          to="/dashboard/analytics"
+          class="nav-item"
+        >
+          <span>▥</span>
+          Statistics
+        </RouterLink>
+
+        <RouterLink
+          v-if="authStore.user?.role === 'Admin'"
+          to="/dashboard/teams"
+          class="nav-item"
+        >
+          <span>♙</span>
+          Teams
+        </RouterLink>
+
+        <RouterLink
           v-if="authStore.user?.role === 'Admin'"
           to="/dashboard/users"
           class="nav-item"
         >
           <span>◎</span>
           Users
+        </RouterLink>
+
+        <RouterLink
+          v-if="authStore.user?.role === 'Admin'"
+          to="/dashboard/music-management"
+          class="nav-item"
+        >
+          <span>♫</span>
+          Music
         </RouterLink>
 
         <RouterLink
@@ -649,7 +695,11 @@ onUnmounted(() => {
           Timer
         </RouterLink>
 
-        <RouterLink to="/dashboard/music" class="nav-item">
+        <RouterLink
+          v-if="authStore.user?.role !== 'Admin'"
+          to="/dashboard/music"
+          class="nav-item"
+        >
           <span>♫</span>
           Music
         </RouterLink>
@@ -697,11 +747,39 @@ onUnmounted(() => {
         ><span>◉</span><small>Home</small></RouterLink
       >
       <RouterLink
+        v-if="authStore.user?.role === 'Admin'"
+        to="/dashboard/analytics"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+        ><span>▥</span><small>Stats</small></RouterLink
+      >
+      <RouterLink
+        v-if="authStore.user?.role === 'Admin'"
+        to="/dashboard/teams"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+        ><span>♙</span><small>Teams</small></RouterLink
+      >
+      <RouterLink
+        v-if="authStore.user?.role === 'Admin'"
+        to="/dashboard/music-management"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+        ><span>♫</span><small>Music</small></RouterLink
+      >
+      <RouterLink
         v-if="authStore.user?.role === 'Member'"
         to="/dashboard/tasks"
         class="mobile-nav-item"
         active-class="router-link-active"
         ><span>☷</span><small>Tasks</small></RouterLink
+      >
+      <RouterLink
+        v-if="authStore.user?.role === 'Supervisor'"
+        to="/dashboard/personal-tasks"
+        class="mobile-nav-item"
+        active-class="router-link-active"
+        ><span>✓</span><small>Personal</small></RouterLink
       >
       <RouterLink
         v-if="authStore.user?.role !== 'Admin'"
@@ -711,6 +789,7 @@ onUnmounted(() => {
         ><span>◷</span><small>Timer</small></RouterLink
       >
       <RouterLink
+        v-if="authStore.user?.role !== 'Admin'"
         to="/dashboard/music"
         class="mobile-nav-item"
         active-class="router-link-active"
@@ -827,7 +906,7 @@ onUnmounted(() => {
         <p class="quote-author">
           —
           {{
-            motivationStore.dailyMotivation?.motivation.author || "FocusFlow"
+            motivationStore.dailyMotivation?.motivation.author || "VeloTask"
           }}
         </p>
       </section>
@@ -835,6 +914,7 @@ onUnmounted(() => {
       <!-- Kartu Musik -->
       <GlobalMusicPlayer />
     </aside>
+    <ConfirmationDialog />
   </div>
 </template>
 
@@ -1427,3 +1507,4 @@ a {
   }
 }
 </style>
+

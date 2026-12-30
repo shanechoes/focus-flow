@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { AxiosError } from "axios";
@@ -29,7 +29,7 @@ async function handleLogin() {
     const token = response.data.access_token;
 
     if (!token) {
-      throw new Error("The server did not return an access token.");
+      throw new Error("Token tidak ditemukan dari server.");
     }
 
     // Simpan token sebelum mengambil profil
@@ -46,26 +46,26 @@ async function handleLogin() {
       authStore.logout();
 
       errorMessage.value =
-        "Sign-in succeeded, but your profile could not be loaded. Please try again.";
+        "Login berhasil, tetapi profil gagal dimuat. Silakan coba lagi.";
     }
   } catch (error) {
     if (error instanceof AxiosError) {
       if (error.response?.status === 401) {
         errorMessage.value =
-          "Incorrect email or password. Please check your credentials.";
+          "Email atau password salah. Periksa kembali akun kamu.";
       } else if (!error.response) {
         errorMessage.value =
-          "Unable to connect to the server. Please make sure the backend is running.";
+          "Tidak dapat terhubung ke server. Pastikan backend berjalan.";
       } else {
         errorMessage.value =
           error.response.data?.message ||
-          "An error occurred. Please try again.";
+          "Terjadi kesalahan. Silakan coba lagi.";
       }
     } else {
       errorMessage.value =
         error instanceof Error
           ? error.message
-          : "An error occurred while signing in.";
+          : "Terjadi kesalahan saat login.";
     }
 
     if (!localStorage.getItem("access_token") || errorMessage.value) {
@@ -81,15 +81,47 @@ async function handleLogin() {
 <template>
   <main class="auth-page">
     <div class="auth-card">
+      <section class="auth-decoration">
+        <div class="brand">
+          <span class="brand-icon">✓</span>
+          <span>FocusFlow</span>
+        </div>
+
+        <div class="decoration-content">
+          <span class="eyebrow">YOUR PRODUCTIVITY SPACE</span>
+
+          <h1>
+            Make every day
+            <span>count.</span>
+          </h1>
+
+          <p>
+            Plan your tasks, stay focused, and celebrate every small
+            achievement.
+          </p>
+
+          <div class="quote-card">
+            <span class="quote-icon">✦</span>
+            <p>
+              "Great things are done by a series of small things brought
+              together."
+            </p>
+            <small>— Vincent van Gogh</small>
+          </div>
+        </div>
+
+        <div class="decoration-footer">Small steps. Big progress. ✨</div>
+      </section>
+
       <section class="auth-form-section">
         <div class="auth-form">
-          <div class="auth-brand">
+          <div class="mobile-brand">
             <span class="brand-icon">✓</span>
-            FocusFlow
+            VeloTask
           </div>
 
           <span class="eyebrow">WELCOME BACK</span>
-          <h2>Sign in to FocusFlow</h2>
+          <h2>Sign in to VeloTask</h2>
           <p class="form-description">
             Continue your journey and make today productive.
           </p>
@@ -104,7 +136,6 @@ async function handleLogin() {
                 type="email"
                 placeholder="name@example.com"
                 autocomplete="email"
-                autofocus
                 required
               />
             </div>
@@ -153,7 +184,7 @@ async function handleLogin() {
           </p>
 
           <div class="auth-bottom">
-            FocusFlow © 2026 · Your productivity companion
+            VeloTask © 2026 · Your productivity companion
           </div>
         </div>
       </section>
@@ -173,16 +204,34 @@ async function handleLogin() {
 
 .auth-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 1020px;
   min-height: 620px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 22px;
   overflow: hidden;
   box-shadow: 0 20px 60px var(--shadow-color);
+}
+
+/* LEFT PANEL */
+
+.auth-decoration {
+  padding: 42px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(145deg, var(--bg-accent), var(--bg-soft));
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-main);
+  font-size: 21px;
+  font-weight: 800;
 }
 
 .brand-icon {
@@ -198,16 +247,71 @@ async function handleLogin() {
   font-weight: 700;
 }
 
+.decoration-content {
+  max-width: 350px;
+}
+
 .eyebrow {
-  color: var(--accent-color);
+  color: var(--accent-hover);
   font-size: 10px;
   letter-spacing: 1.8px;
   font-weight: 800;
 }
 
+.decoration-content h1 {
+  color: var(--text-main);
+  font-size: 43px;
+  line-height: 1.2;
+  letter-spacing: -1.5px;
+  margin: 18px 0;
+}
+
+.decoration-content h1 span {
+  display: block;
+  color: var(--accent-color);
+}
+
+.decoration-content > p {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.quote-card {
+  margin-top: 40px;
+  padding: 22px;
+  border-radius: 15px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+}
+
+.quote-icon {
+  color: var(--accent-color);
+  font-size: 23px;
+}
+
+.quote-card p {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 10px 0;
+  font-style: italic;
+}
+
+.quote-card small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.decoration-footer {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* RIGHT PANEL */
+
 .auth-form-section {
-  width: 100%;
-  padding: 55px 80px;
+  padding: 55px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -219,14 +323,8 @@ async function handleLogin() {
   max-width: 360px;
 }
 
-.auth-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text-main);
-  font-size: 20px;
-  font-weight: 800;
-  margin-bottom: 40px;
+.mobile-brand {
+  display: none;
 }
 
 .auth-form h2 {
@@ -262,7 +360,7 @@ async function handleLogin() {
   border-radius: 10px;
   padding: 0 14px;
   outline: none;
-  background: var(--bg-soft);
+  background: var(--input-bg);
   color: var(--text-main);
   font-size: 12px;
   transition: 0.2s;
@@ -270,7 +368,8 @@ async function handleLogin() {
 
 .form-group input:focus {
   border-color: var(--accent-color);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 14%, transparent);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--accent-color) 14%, transparent);
 }
 
 .form-group input::placeholder {
@@ -315,7 +414,7 @@ async function handleLogin() {
 }
 
 .submit-button:hover:not(:disabled) {
-  background: var(--accent-color);
+  background: var(--accent-hover);
   transform: translateY(-2px);
 }
 
@@ -331,8 +430,8 @@ async function handleLogin() {
 .error-message {
   padding: 12px;
   border-radius: 9px;
-  color: var(--text-main);
-  background: var(--bg-accent);
+  color: var(--danger-color);
+  background: var(--danger-bg);
   font-size: 11px;
   line-height: 1.6;
   margin-bottom: 15px;
@@ -392,8 +491,22 @@ async function handleLogin() {
     display: block;
   }
 
+  .auth-decoration {
+    display: none;
+  }
+
   .auth-form-section {
     padding: 42px 27px;
+  }
+
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-main);
+    font-weight: 800;
+    font-size: 20px;
+    margin-bottom: 40px;
   }
 
   .auth-form h2 {
@@ -405,3 +518,4 @@ async function handleLogin() {
   }
 }
 </style>
+

@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import api from "../services/api";
 import { useMusicStore } from "../stores/music";
@@ -6,6 +6,8 @@ import { useMusicStore } from "../stores/music";
 interface YouTubePlayer {
   playVideo(): void;
   pauseVideo(): void;
+  loadVideoById(videoId: string): void;
+  cueVideoById(videoId: string): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
   getDuration(): number;
@@ -74,6 +76,13 @@ const isYouTubeMusic = computed(() => currentMusic.value?.type === "youtube");
 
 const currentTime = computed(() => musicStore.currentTime);
 const duration = computed(() => musicStore.duration);
+const hasPlaybackQueue = computed(() => musicStore.queueIndex >= 0);
+const canPlayPrevious = computed(() => musicStore.queueIndex > 0);
+const canPlayNext = computed(
+  () =>
+    musicStore.queueIndex >= 0 &&
+    musicStore.queueIndex < musicStore.playbackQueue.length - 1,
+);
 
 const progress = computed(() => {
   if (!duration.value) return 0;
@@ -209,7 +218,7 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
     youtubePlayer = new YT.Player(youtubeContainer.value, {
       videoId,
       playerVars: {
-        autoplay: 1,
+        autoplay: musicStore.isPlaying ? 1 : 0,
         controls: 1,
         loop: 1,
         playlist: videoId,
@@ -246,27 +255,46 @@ async function loadYouTubeMusic(videoId: string, currentLoadId: number) {
             musicStore.setPlayingStatus(true);
             startYouTubeProgress();
             const currentMusic = musicStore.currentMusic;
-            if (currentMusic?.type === "youtube" && recentRecordedForLoad !== currentLoadId) {
+            if (
+              currentMusic?.type === "youtube" &&
+              recentRecordedForLoad !== currentLoadId
+            ) {
               recentRecordedForLoad = currentLoadId;
-              void api.post("/music/recent", {
-                videoId: currentMusic.videoId ?? String(currentMusic.id),
-                title: currentMusic.title,
-                channelName: currentMusic.artist || "YouTube",
-                thumbnailUrl: currentMusic.thumbnail,
-              }).catch((error) => console.error("Failed to save recent music:", error));
+              void api
+                .post("/music/recent", {
+                  videoId: currentMusic.videoId ?? String(currentMusic.id),
+                  title: currentMusic.title,
+                  channelName: currentMusic.artist || "YouTube",
+                  thumbnailUrl: currentMusic.thumbnail,
+                })
+                .catch((error) =>
+                  console.error("Failed to save recent music:", error),
+                );
             }
           } else if (event.data === YT.PlayerState.PAUSED) {
             musicStore.setPlayingStatus(false);
             stopProgressInterval();
           } else if (event.data === YT.PlayerState.ENDED) {
+            stopProgressInterval();
+
             if (!isLiveStream.value) {
-              musicStore.updateProgress(0, duration.value);
-              event.target.seekTo(0, true);
-              event.target.playVideo();
-              musicStore.setPlayingStatus(true);
+              // Catat musik yang sudah selesai diputar
+              if (musicStore.currentMusic) {
+                void musicStore.recordCompletedPlayback(
+                  musicStore.currentMusic,
+                );
+              }
+
+              // Putar lagu berikutnya jika tersedia
+              if (!musicStore.playNextInQueue()) {
+                // Jika antrean kosong, ulangi musik saat ini
+                musicStore.updateProgress(0, duration.value);
+                event.target.seekTo(0, true);
+                event.target.playVideo();
+                musicStore.setPlayingStatus(true);
+              }
             } else {
               musicStore.setPlayingStatus(false);
-              stopProgressInterval();
             }
           }
         },
@@ -317,6 +345,7 @@ async function loadLocalMusic(musicId: number | string, currentLoadId: number) {
 
     audio = new Audio(objectUrl);
     audio.loop = true;
+    let previousTime = 0;
 
     audio.addEventListener("loadedmetadata", () => {
       if (!audio) return;
@@ -327,7 +356,23 @@ async function loadLocalMusic(musicId: number | string, currentLoadId: number) {
     audio.addEventListener("timeupdate", () => {
       if (!audio) return;
 
+      if (
+        audio.loop &&
+        Number.isFinite(audio.duration) &&
+        previousTime >= audio.duration - 1.5 &&
+        audio.currentTime < 1.5
+      ) {
+        if (musicStore.currentMusic) {
+          void musicStore.recordCompletedPlayback(musicStore.currentMusic);
+        }
+      }
+
+      previousTime = audio.currentTime;
       musicStore.updateProgress(audio.currentTime, audio.duration);
+    });
+
+    audio.addEventListener("seeked", () => {
+      if (audio) previousTime = audio.currentTime;
     });
 
     audio.addEventListener("play", () => {
@@ -401,7 +446,32 @@ function seekMusic(event: Event) {
 
 watch(
   () => musicStore.currentMusic,
-  async (music) => {
+  async (music, previousMusic) => {
+    if (
+      music?.type === "youtube" &&
+      music.videoId &&
+      previousMusic?.type === "youtube" &&
+      youtubePlayer
+    ) {
+      errorMessage.value = "";
+      isLiveStream.value = false;
+      musicStore.updateProgress(0, 0);
+
+      try {
+        if (musicStore.isPlaying) {
+          youtubePlayer.loadVideoById(music.videoId);
+        } else {
+          youtubePlayer.cueVideoById(music.videoId);
+        }
+      } catch (error) {
+        console.error("Failed to load next YouTube playlist track:", error);
+        errorMessage.value = "YouTube video could not be played.";
+        musicStore.setPlayingStatus(false);
+      }
+
+      return;
+    }
+
     const currentLoadId = ++loadId;
 
     releaseAudio();
@@ -517,7 +587,7 @@ onBeforeUnmount(() => {
     </button>
     <div class="music-heading">
       <div>
-        <p class="eyebrow">FOCUSFLOW PLAYER</p>
+        <p class="eyebrow">VELOTASK PLAYER</p>
         <h3>Now Playing</h3>
       </div>
 
@@ -623,6 +693,25 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
+      <div v-if="hasPlaybackQueue" class="queue-navigation">
+        <button
+          type="button"
+          :disabled="!canPlayPrevious"
+          aria-label="Previous song"
+          @click="musicStore.playPreviousInQueue()"
+        >
+          ⏮ Prev
+        </button>
+        <button
+          type="button"
+          :disabled="!canPlayNext"
+          aria-label="Next song"
+          @click="musicStore.playNextInQueue()"
+        >
+          Next ⏭
+        </button>
+      </div>
+
       <button class="stop-button" @click="stopMusic">Stop Music</button>
     </template>
     <button
@@ -643,6 +732,29 @@ onBeforeUnmount(() => {
   border-radius: 18px;
   background: var(--bg-card);
   color: var(--text-main);
+}
+
+.queue-navigation {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.queue-navigation button {
+  min-width: 90px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 9px 12px;
+  background: var(--bg-soft);
+  color: var(--text-main);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.queue-navigation button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .mobile-mini-player,

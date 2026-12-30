@@ -2,6 +2,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { AxiosError } from 'axios';
 import api from '../services/api';
+import { useAuthStore } from '../stores/auth';
+import { useConfirmationStore } from '../stores/confirmation';
 
 interface Task {
   id: number;
@@ -45,6 +47,9 @@ interface TaskForm {
 }
 
 const tasks = ref<Task[]>([]);
+const authStore = useAuthStore();
+const confirmationStore = useConfirmationStore();
+const isSupervisor = computed(() => authStore.user?.role === 'Supervisor');
 const supervisors = ref<SupervisorAccount[]>([]);
 const supervisorsLoading = ref(false);
 const supervisorsError = ref('');
@@ -55,6 +60,7 @@ const selectedTask = ref<Task | null>(null);
 const loading = ref(false);
 const saving = ref(false);
 const errorMessage = ref('');
+const taskActionError = ref('');
 const formError = ref('');
 const focusTimeErrorMessage = ref('');
 const activeFocusSession = ref<ActivePomodoroSession | null>(null);
@@ -75,7 +81,25 @@ const todayDateLabel = today.toLocaleDateString('id-ID', {
 });
 
 const activeTab = ref<'Pending' | 'In Progress' | 'Completed'>('Pending');
-const selectedCompletionDate = ref('recent');
+
+const getTaskActionError = (error: unknown, fallback: string) => {
+  if (error instanceof AxiosError) {
+    const message = error.response?.data?.message;
+    if (Array.isArray(message)) return message.join(', ');
+    if (typeof message === 'string') return message;
+  }
+  return fallback;
+};
+const selectedCompletionDate = ref('today');
+
+const getTaskSupervisorEmails = (task: Task) => {
+  const selectedEmails =
+    task.notificationSupervisors?.map(supervisor => supervisor.email) ?? [];
+
+  return selectedEmails.length > 0
+    ? [...new Set(selectedEmails)].join(', ')
+    : task.supervisorEmail ?? '';
+};
 
 const showForm = ref(false);
 const editingTaskId = ref<number | null>(null);
@@ -109,12 +133,10 @@ const getDateKey = (date: Date) => {
   return `${year}-${month}-${day}`;
 };
 
-const getRecentCompletionDateKeys = () => {
+const getTodayCompletionDateKeys = () => {
   const today = new Date();
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
 
-  return [getDateKey(today), getDateKey(yesterday)];
+  return [getDateKey(today)];
 };
 
 const completedTaskGroups = computed(() => {
@@ -134,13 +156,9 @@ const completedTaskGroups = computed(() => {
 
     if (validDate) {
       const today = new Date();
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
 
       if (key === getDateKey(today)) {
         label = 'Hari ini';
-      } else if (key === getDateKey(yesterday)) {
-        label = 'Kemarin';
       } else {
         label = new Date(
           validDate.getFullYear(),
@@ -178,10 +196,10 @@ const completedTaskGroups = computed(() => {
 });
 
 const olderCompletedTaskGroups = computed(() => {
-    const recentDateKeys = getRecentCompletionDateKeys();
+    const todayDateKeys = getTodayCompletionDateKeys();
 
     return completedTaskGroups.value.filter(
-      group => group.key === 'unknown' || !recentDateKeys.includes(group.key),
+      group => group.key === 'unknown' || !todayDateKeys.includes(group.key),
     );
 });
 
@@ -195,9 +213,9 @@ const taskListEntries = computed<TaskListEntry[]>(() => {
   }
 
   const visibleGroups =
-    selectedCompletionDate.value === 'recent'
+    selectedCompletionDate.value === 'today'
       ? completedTaskGroups.value.filter(group =>
-          getRecentCompletionDateKeys().includes(group.key),
+          getTodayCompletionDateKeys().includes(group.key),
         )
       : completedTaskGroups.value.filter(
           group => group.key === selectedCompletionDate.value,
@@ -358,7 +376,9 @@ const loadTasks = async () => {
     loading.value = true;
     errorMessage.value = '';
 
-    const response = await api.get('/tasks');
+    const response = await api.get('/tasks', {
+      params: { scope: 'personal' },
+    });
 
     tasks.value = Array.isArray(response.data)
       ? response.data
@@ -392,7 +412,9 @@ const refreshActiveFocusSession = async () => {
 
 const refreshFocusTimes = async () => {
   try {
-    const response = await api.get('/tasks');
+    const response = await api.get('/tasks', {
+      params: { scope: 'personal' },
+    });
     const latestTasks = Array.isArray(response.data)
       ? response.data
       : response.data.data ?? [];
@@ -487,7 +509,7 @@ const saveTask = async () => {
     formError.value = 'Task title is required.';
     return;
   }
-  if (supervisorsError.value) {
+  if (!isSupervisor.value && supervisorsError.value) {
     formError.value = supervisorsError.value;
     return;
   }
@@ -501,7 +523,7 @@ const saveTask = async () => {
     const payload = {
       title: form.value.title.trim(),
       description: form.value.description.trim() || null,
-      supervisorIds: form.value.supervisorIds,
+      ...(isSupervisor.value ? {} : { supervisorIds: form.value.supervisorIds }),
       deadline: form.value.deadline
         ? new Date(form.value.deadline).toISOString()
         : null,
@@ -558,58 +580,65 @@ const retrySelectedTaskImage = () => {
 
 // Menyelesaikan tugas
 const completeTask = async (id: number) => {
+  taskActionError.value = '';
   try {
     await api.patch(`/tasks/${id}/complete`);
     await loadTasks();
-  } catch (error: any) {
-    alert(
-      error.response?.data?.message ||
-      'Failed to complete task.'
+  } catch (error: unknown) {
+    taskActionError.value = getTaskActionError(
+      error,
+      'Gagal menyelesaikan tugas.',
     );
     await loadTasks();
   }
 };
 
 const startTask = async (id: number) => {
+  taskActionError.value = '';
   try {
     await api.patch(`/tasks/${id}/start`);
     await loadTasks();
-  } catch (error: any) {
-    alert(
-      error.response?.data?.message ||
-      'Failed to start task.'
+  } catch (error: unknown) {
+    taskActionError.value = getTaskActionError(
+      error,
+      'Gagal memulai tugas.',
     );
   }
 };
 
 // Memulihkan tugas
 const restoreTask = async (id: number) => {
+  taskActionError.value = '';
   try {
     await api.patch(`/tasks/${id}/restore`);
     await loadTasks();
-  } catch (error: any) {
-    alert(
-      error.response?.data?.message ||
-      'Failed to restore task.'
+  } catch (error: unknown) {
+    taskActionError.value = getTaskActionError(
+      error,
+      'Gagal memulihkan tugas.',
     );
   }
 };
 
 // Menghapus tugas
 const deleteTask = async (id: number) => {
-  const confirmed = window.confirm(
-    'Are you sure you want to delete this task?'
-  );
-
+  const task = tasks.value.find((item) => item.id === id);
+  const confirmed = await confirmationStore.confirm({
+    title: 'Hapus tugas?',
+    message: `Tugas "${task?.title ?? 'ini'}" akan dihapus permanen.`,
+    confirmText: 'Hapus tugas',
+    variant: 'danger',
+  });
   if (!confirmed) return;
 
+  taskActionError.value = '';
   try {
     await api.delete(`/tasks/${id}`);
     await loadTasks();
-  } catch (error: any) {
-    alert(
-      error.response?.data?.message ||
-      'Failed to delete task.'
+  } catch (error: unknown) {
+    taskActionError.value = getTaskActionError(
+      error,
+      'Gagal menghapus tugas.',
     );
   }
 };
@@ -691,7 +720,7 @@ const getTaskFocusSeconds = (task: Task) => {
 
 onMounted(() => {
   void loadTasks();
-  void loadSupervisors();
+  if (!isSupervisor.value) void loadSupervisors();
   void refreshActiveFocusSession();
   focusTimeTickInterval = setInterval(() => {
     focusTimeTick.value = Date.now();
@@ -724,9 +753,13 @@ onUnmounted(() => {
     <header class="page-header">
       <div>
         <p class="eyebrow">ORGANIZE YOUR WORK</p>
-        <h1>My Tasks</h1>
+        <h1>{{ isSupervisor ? 'Personal Tasks' : 'My Tasks' }}</h1>
         <p class="subtitle">
-          Manage your tasks and make every day productive.
+          {{
+            isSupervisor
+              ? 'Kelola task pribadi dan pilih task tersebut saat fokus di timer.'
+              : 'Manage your tasks and make every day productive.'
+          }}
         </p>
         <time class="today-date" :datetime="todayDateTime">
           {{ todayDateLabel }}
@@ -734,9 +767,21 @@ onUnmounted(() => {
       </div>
 
       <button class="add-button" @click="openAddForm">
-        + Add Task
+        {{ isSupervisor ? '+ Add Personal Task' : '+ Add Task' }}
       </button>
     </header>
+
+    <div v-if="taskActionError" class="task-action-error" role="alert">
+      <span aria-hidden="true">!</span>
+      <p>{{ taskActionError }}</p>
+      <button
+        type="button"
+        aria-label="Tutup notifikasi"
+        @click="taskActionError = ''"
+      >
+        ×
+      </button>
+    </div>
 
     <!-- SUMMARY -->
     <section class="task-summary">
@@ -788,7 +833,7 @@ onUnmounted(() => {
     >
       <label for="completion-date">Tampilkan riwayat task</label>
       <select id="completion-date" v-model="selectedCompletionDate">
-        <option value="recent">Hari ini &amp; Kemarin</option>
+        <option value="today">Hari ini</option>
         <option
           v-for="group in olderCompletedTaskGroups"
           :key="group.key"
@@ -831,8 +876,8 @@ onUnmounted(() => {
               ? 'No tasks in progress'
               : completedCount === 0
                 ? 'No completed tasks'
-                : selectedCompletionDate === 'recent'
-                  ? 'Tidak ada task selesai hari ini atau kemarin'
+                : selectedCompletionDate === 'today'
+                  ? 'Tidak ada task selesai hari ini'
                   : 'Tidak ada task selesai pada tanggal ini'
         }}
       </h3>
@@ -845,8 +890,8 @@ onUnmounted(() => {
               ? 'Tasks you have started will appear here.'
               : completedCount === 0
                 ? 'Your completed tasks will appear here.'
-                : selectedCompletionDate === 'recent'
-                  ? 'Pilih tanggal lain untuk melihat riwayat sebelumnya.'
+                : selectedCompletionDate === 'today'
+                  ? 'Pilih tanggal lain untuk melihat riwayat.'
                   : 'Pilih tanggal lain untuk melihat riwayat.'
         }}
       </p>
@@ -896,10 +941,10 @@ onUnmounted(() => {
             </div>
 
             <p
-              v-if="entry.task.supervisorEmail"
+              v-if="getTaskSupervisorEmails(entry.task)"
               class="task-supervisor-email"
             >
-              Email atasan: {{ entry.task.supervisorEmail }}
+              Email atasan: {{ getTaskSupervisorEmails(entry.task) }}
             </p>
 
             <div class="task-meta">
@@ -1044,7 +1089,7 @@ onUnmounted(() => {
             />
           </div>
 
-          <div class="form-group">
+          <div v-if="!isSupervisor" class="form-group">
             <label>
               Supervisor penerima notifikasi
               <span>(Opsional, pilih satu atau lebih)</span>
@@ -1210,9 +1255,9 @@ onUnmounted(() => {
             <dt>Total waktu fokus</dt>
             <dd>{{ formatFocusTime(getTaskFocusSeconds(selectedTask)) }}</dd>
           </div>
-          <div v-if="selectedTask.supervisorEmail">
+          <div v-if="getTaskSupervisorEmails(selectedTask)">
             <dt>Email atasan</dt>
-            <dd>{{ selectedTask.supervisorEmail }}</dd>
+            <dd>{{ getTaskSupervisorEmails(selectedTask) }}</dd>
           </div>
           <div v-if="selectedTask.notificationSupervisors?.length">
             <dt>Supervisor penerima notifikasi</dt>
@@ -1513,6 +1558,32 @@ onUnmounted(() => {
   font-size: 11px;
 }
 
+.task-action-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  margin-bottom: 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-accent);
+  color: var(--accent-color);
+  font-size: 11px;
+}
+
+.task-action-error p {
+  flex: 1;
+  margin: 0;
+}
+
+.task-action-error button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
 .task-actions {
   display: flex;
   align-items: center;
@@ -1648,7 +1719,7 @@ onUnmounted(() => {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(20, 18, 16, 0.55);
+  background: var(--overlay-color);
   display: flex;
   justify-content: center;
   align-items: center;

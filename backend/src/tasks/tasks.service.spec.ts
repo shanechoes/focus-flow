@@ -151,6 +151,28 @@ describe('TasksService', () => {
     );
   });
 
+  it('returns personal tasks for the supervisor personal-task scope', async () => {
+    taskListQuery.getMany.mockResolvedValue([]);
+
+    await service.findAll(3, UserRole.SUPERVISOR, { scope: 'personal' });
+
+    expect(taskListQuery.where).toHaveBeenCalledWith(
+      'task.user_id = :userId AND task.supervisor_id IS NULL',
+      { userId: 3 },
+    );
+  });
+
+  it('includes assigned team members tasks in the supervisor team scope', async () => {
+    taskListQuery.getMany.mockResolvedValue([]);
+
+    await service.findAll(3, UserRole.SUPERVISOR, {});
+
+    expect(taskListQuery.where).toHaveBeenCalledWith(
+      expect.stringContaining('INNER JOIN supervisor_teams assignedTeam'),
+      { userId: 3 },
+    );
+  });
+
   it('emails the task supervisor when a member completes a task', async () => {
     const task = Object.assign(new Task(), {
       id: 1,
@@ -339,6 +361,59 @@ describe('TasksService', () => {
       }),
     );
     expect(task.userId).toBe(8);
+  });
+
+  it('lets supervisors create personal tasks without assigning a member', async () => {
+    taskRepository.save.mockImplementation(async (task) => task);
+
+    const task = await service.create(
+      { title: 'Review my notes' },
+      3,
+      UserRole.SUPERVISOR,
+    );
+
+    expect(taskRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Review my notes',
+        userId: 3,
+        supervisorId: null,
+        supervisorEmail: null,
+      }),
+    );
+    expect(task.userId).toBe(3);
+    expect(usersService.findById).not.toHaveBeenCalled();
+  });
+
+  it('lets supervisors start their personal tasks', async () => {
+    const task = Object.assign(new Task(), {
+      id: 5,
+      userId: 3,
+      supervisorId: null,
+      status: TaskStatus.PENDING,
+    });
+    taskRepository.findOne.mockResolvedValue(task);
+    taskRepository.save.mockImplementation(async (savedTask) => savedTask);
+
+    await service.start(5, 3, UserRole.SUPERVISOR);
+
+    expect(task.status).toBe(TaskStatus.IN_PROGRESS);
+    expect(taskRepository.save).toHaveBeenCalledWith(task);
+  });
+
+  it('prevents supervisors from completing tasks assigned to team members', async () => {
+    taskRepository.findOne.mockResolvedValue(
+      Object.assign(new Task(), {
+        id: 6,
+        userId: 8,
+        supervisorId: 3,
+        status: TaskStatus.PENDING,
+      }),
+    );
+
+    await expect(
+      service.complete(6, 3, UserRole.SUPERVISOR),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(taskRepository.save).not.toHaveBeenCalled();
   });
 
   it('saves selected Supervisor accounts as task notification recipients', async () => {

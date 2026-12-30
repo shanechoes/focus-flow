@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { AxiosError } from 'axios';
@@ -21,6 +21,15 @@ const userPhotoUrls = ref<Record<number, string>>({});
 const userPhotoErrors = ref<Record<number, string>>({});
 const loading = ref(false);
 const savingUserId = ref<number | null>(null);
+const showCreateForm = ref(false);
+const creatingUser = ref(false);
+const createUserError = ref('');
+const newUserForm = ref({
+  name: '',
+  email: '',
+  password: '',
+  role: 'Member' as UserRole,
+});
 const errorMessage = ref('');
 const successMessage = ref('');
 const roleCounts = computed(() => ({
@@ -136,6 +145,57 @@ const updateRole = async (user: ManagedUser, event: Event) => {
   }
 };
 
+const createUser = async () => {
+  createUserError.value = '';
+  successMessage.value = '';
+
+  try {
+    creatingUser.value = true;
+    const response = await api.post('/users/admin/users', {
+      name: newUserForm.value.name.trim(),
+      email: newUserForm.value.email.trim(),
+      password: newUserForm.value.password,
+      role: newUserForm.value.role,
+    });
+
+    successMessage.value = `Akun ${response.data.name} berhasil ditambahkan.`;
+    showCreateForm.value = false;
+    newUserForm.value = {
+      name: '',
+      email: '',
+      password: '',
+      role: 'Member',
+    };
+    await loadUsers();
+  } catch (error) {
+    console.error('Gagal menambahkan akun:', error);
+    createUserError.value =
+      error instanceof AxiosError
+        ? String(error.response?.data?.message ?? 'Gagal menambahkan akun.')
+        : 'Gagal menambahkan akun.';
+  } finally {
+    creatingUser.value = false;
+  }
+};
+
+const openCreateForm = () => {
+  createUserError.value = '';
+  showCreateForm.value = true;
+};
+
+const closeCreateForm = () => {
+  if (creatingUser.value) return;
+
+  showCreateForm.value = false;
+  createUserError.value = '';
+  newUserForm.value = {
+    name: '',
+    email: '',
+    password: '',
+    role: 'Member',
+  };
+};
+
 onMounted(() => {
   isViewMounted = true;
   void loadUsers();
@@ -154,13 +214,20 @@ onUnmounted(() => {
         <p class="eyebrow"><span></span> ADMIN WORKSPACE</p>
         <h1>Pengguna &amp; Role</h1>
         <p class="page-description">
-          Kelola akun dan atur akses tim FocusFlow.
+          Kelola akun dan atur akses tim VeloTask.
         </p>
       </div>
       <div class="header-badge">
         <span aria-hidden="true">✦</span>
         Kontrol akses
       </div>
+      <button
+        class="add-account-button"
+        type="button"
+        @click="openCreateForm"
+      >
+        + Tambah akun
+      </button>
     </header>
 
     <section
@@ -270,10 +337,232 @@ onUnmounted(() => {
         </article>
       </div>
     </section>
+
+    <div
+      v-if="showCreateForm"
+      class="modal-overlay"
+      @click.self="closeCreateForm"
+    >
+      <section
+        class="create-user-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-user-title"
+      >
+        <div class="modal-heading">
+          <div>
+            <p class="eyebrow"><span></span> AKUN BARU</p>
+            <h2 id="create-user-title">Tambah akun</h2>
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            aria-label="Tutup formulir"
+            :disabled="creatingUser"
+            @click="closeCreateForm"
+          >
+            ×
+          </button>
+        </div>
+        <form class="create-user-form" @submit.prevent="createUser">
+          <label>
+            Nama
+            <input
+              v-model="newUserForm.name"
+              type="text"
+              maxlength="100"
+              autocomplete="name"
+              required
+            />
+          </label>
+          <label>
+            Email
+            <input
+              v-model="newUserForm.email"
+              type="email"
+              maxlength="150"
+              autocomplete="email"
+              required
+            />
+          </label>
+          <label>
+            Password awal
+            <input
+              v-model="newUserForm.password"
+              type="password"
+              minlength="8"
+              maxlength="72"
+              autocomplete="new-password"
+              required
+            />
+            <small>Minimal 8 karakter.</small>
+          </label>
+          <label>
+            Role
+            <select v-model="newUserForm.role">
+              <option value="Member">Anggota</option>
+              <option value="Supervisor">Atasan</option>
+              <option value="Admin">Admin</option>
+            </select>
+          </label>
+          <p v-if="createUserError" class="message error" role="alert">
+            {{ createUserError }}
+          </p>
+          <div class="modal-actions">
+            <button
+              type="button"
+              class="cancel-button"
+              :disabled="creatingUser"
+              @click="closeCreateForm"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              class="submit-button"
+              :disabled="creatingUser"
+            >
+              {{ creatingUser ? 'Menyimpan...' : 'Buat akun' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
   </section>
 </template>
 
 <style scoped>
+.add-account-button,
+.submit-button {
+  border: 0;
+  border-radius: 9px;
+  padding: 10px 14px;
+  background: var(--accent-color);
+  color: var(--accent-contrast);
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.add-account-button:hover,
+.submit-button:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.submit-button:disabled,
+.cancel-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.modal-overlay {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--overlay-color);
+}
+
+.create-user-modal {
+  width: min(100%, 440px);
+  max-height: min(90vh, 680px);
+  overflow: auto;
+  padding: 23px;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--bg-card);
+  box-shadow: 0 18px 55px var(--shadow-color);
+}
+
+.modal-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.modal-heading h2 {
+  color: var(--text-main);
+  font-size: 19px;
+}
+
+.modal-close {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-main);
+  color: var(--text-secondary);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.modal-close:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.create-user-form {
+  display: grid;
+  gap: 14px;
+}
+
+.create-user-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.create-user-form input,
+.create-user-form select {
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  outline: none;
+  background: var(--bg-main);
+  color: var(--text-main);
+  font: inherit;
+}
+
+.create-user-form input:focus,
+.create-user-form select:focus {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px var(--bg-accent);
+}
+
+.create-user-form small {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 5px;
+}
+
+.cancel-button {
+  padding: 9px 13px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-main);
+  color: var(--text-main);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.create-user-form .message {
+  margin: 0;
+  padding: 9px 11px;
+}
+
 .admin-page {
   max-width: 1080px;
   margin: 0 auto;
@@ -711,11 +1000,16 @@ onUnmounted(() => {
 @media (max-width: 700px) {
   .page-header {
     align-items: flex-start;
+    flex-wrap: wrap;
     padding: 23px;
   }
 
   .header-badge {
     display: none;
+  }
+
+  .add-account-button {
+    margin-left: auto;
   }
 
   .users-section {
@@ -780,3 +1074,4 @@ onUnmounted(() => {
   }
 }
 </style>
+

@@ -1,12 +1,8 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from "vue";
+import { ref, computed, onMounted, onUnmounted, watch } from "vue";
 import api from "../services/api";
 import { useMusicStore } from "../stores/music";
-
-import {
-  prepareTimerSound,
-  playTimerTransitionSound,
-} from "../utils/timerSound";
+import { playTimerTransitionSound } from "../utils/timerSound";
 
 type SessionType = "Focus" | "Short Break" | "Long Break";
 type SessionStatus = "Running" | "Paused" | "Completed" | "Interrupted";
@@ -29,8 +25,6 @@ interface PomodoroSession {
   pausedAt?: string | null;
   totalPausedSeconds: number;
   status: SessionStatus;
-  continuationTaskId?: number | null;
-  remainingSeconds?: number;
 }
 
 interface TimerSettings {
@@ -76,6 +70,7 @@ const presets: Array<{
 ];
 
 const tasks = ref<Task[]>([]);
+const musicStore = useMusicStore();
 const settings = ref<TimerSettings>({
   timerPreset: "Pomodoro",
   focusDuration: 25,
@@ -87,7 +82,6 @@ const settings = ref<TimerSettings>({
 const activeSession = ref<PomodoroSession | null>(null);
 const selectedTaskId = ref<number | null>(null);
 const selectedMode = ref<SessionType>("Focus");
-const musicStore = useMusicStore();
 
 const loading = ref(true);
 const actionLoading = ref(false);
@@ -112,14 +106,23 @@ const cycleFocusCount = ref(0);
 
 let timerInterval: ReturnType<typeof setInterval> | null = null;
 
+const isRunning = computed(() => activeSession.value?.status === "Running");
+const isPaused = computed(() => activeSession.value?.status === "Paused");
+
 const syncMusicWithTimer = (running: boolean) => {
   if (musicStore.syncWithTimer && musicStore.currentMusic) {
     musicStore.setPlayingStatus(running);
   }
 };
 
-const isRunning = computed(() => activeSession.value?.status === "Running");
-const isPaused = computed(() => activeSession.value?.status === "Paused");
+watch(
+  () => musicStore.syncWithTimer,
+  (enabled) => {
+    if (enabled && activeSession.value) {
+      syncMusicWithTimer(activeSession.value.status === "Running");
+    }
+  },
+);
 
 const formatTime = (seconds: number) => {
   const safeSeconds = Math.max(0, seconds);
@@ -173,11 +176,7 @@ const getListData = (data: any): any[] => {
 
 const getSessionFromResponse = (data: any): PomodoroSession | null => {
   const session = data?.session ?? data;
-  if (!session || typeof session !== "object" || !session.id) return null;
-
-  return typeof data?.remainingSeconds === "number"
-    ? { ...session, remainingSeconds: data.remainingSeconds }
-    : session;
+  return session && typeof session === "object" && session.id ? session : null;
 };
 
 const updateCycleProgress = (history: PomodoroSession[]) => {
@@ -213,25 +212,12 @@ const loadHistory = async () => {
 
 const calculateRemainingTime = (session: PomodoroSession) => {
   const planned = session.plannedDurationSeconds;
-
-  if (session.status === "Paused") {
-    if (
-      typeof session.remainingSeconds === "number" &&
-      Number.isFinite(session.remainingSeconds)
-    ) {
-      remainingSeconds.value = Math.max(0, session.remainingSeconds);
-      return;
-    }
-
-    remainingSeconds.value = Math.max(
-      0,
-      planned - (session.actualDurationSeconds ?? 0),
-    );
-    return;
-  }
-
   const startTime = new Date(session.startedAt).getTime();
-  const elapsedSeconds = Math.floor((Date.now() - startTime) / 1000);
+  const endTime =
+    session.status === "Paused" && session.pausedAt
+      ? new Date(session.pausedAt).getTime()
+      : Date.now();
+  const elapsedSeconds = Math.floor((endTime - startTime) / 1000);
   const pausedSeconds = session.totalPausedSeconds ?? 0;
   remainingSeconds.value = Math.max(
     0,
@@ -262,19 +248,13 @@ const startLocalTimer = () => {
   }, 1000);
 };
 
-const createSession = async (
-  sessionType: SessionType,
-  continuationTaskId?: number | null,
-) => {
+const createSession = async (sessionType: SessionType) => {
   const payload: { sessionType: SessionType; taskId?: number } = {
     sessionType,
   };
 
-  const taskId = continuationTaskId === undefined
-    ? selectedTaskId.value
-    : continuationTaskId;
-  if (sessionType === "Focus" && taskId !== null) {
-    payload.taskId = taskId;
+  if (sessionType === "Focus" && selectedTaskId.value !== null) {
+    payload.taskId = selectedTaskId.value;
   }
 
   const response = await api.post("/pomodoro/sessions/start", payload);
@@ -286,16 +266,15 @@ const createSession = async (
   selectedMode.value = sessionType;
 
   if (sessionType === "Focus") {
-    const linkedTaskId = session.taskId ?? taskId;
-    selectedTaskId.value = session.taskId ?? null;
+    const taskId = session.taskId ?? selectedTaskId.value;
     const taskName =
-      linkedTaskId === null
+      taskId === null
         ? null
-        : (tasks.value.find((task) => task.id === linkedTaskId)?.title ?? null);
+        : (tasks.value.find((task) => task.id === taskId)?.title ?? null);
 
     window.dispatchEvent(
       new CustomEvent("pomodoro-task-linked", {
-        detail: { taskId: linkedTaskId, taskName },
+        detail: { taskId, taskName },
       }),
     );
   }
@@ -326,19 +305,16 @@ const startSession = async () => {
   }
 };
 
-const startNextSession = async (
-  nextType: SessionType,
-  continuationTaskId?: number | null,
-) => {
+const startNextSession = async (nextType: SessionType) => {
   activeSession.value = null;
   remainingSeconds.value = 0;
-  await createSession(nextType, continuationTaskId);
+  await createSession(nextType);
+  void playTimerTransitionSound();
 };
 
 const processCompletedSession = async (
   session: PomodoroSession,
   nextBreakType?: SessionType | null,
-  continuationTaskId?: number | null,
 ) => {
   if (session.sessionType === "Focus") {
     cycleFocusCount.value += 1;
@@ -353,27 +329,12 @@ const processCompletedSession = async (
         : "Short Break"
       : "Focus";
 
-  // Putar suara setiap kali terjadi pergantian sesi otomatis
-  try {
-    await prepareTimerSound();
-    await playTimerTransitionSound();
-  } catch (error) {
-    console.error("Gagal memutar suara transisi:", error);
-  }
-
   window.dispatchEvent(
     new CustomEvent("pomodoro-session-completed", {
       detail: session.sessionType,
     }),
   );
-  await startNextSession(
-    nextType,
-    session.sessionType === "Focus"
-      ? null
-      : continuationTaskId !== undefined
-        ? continuationTaskId
-        : session.continuationTaskId,
-  );
+  await startNextSession(nextType);
 };
 
 const loadInitialData = async () => {
@@ -384,7 +345,7 @@ const loadInitialData = async () => {
     const [settingsResponse, tasksResponse, activeResponse, historyResponse] =
       await Promise.all([
         api.get("/pomodoro/settings"),
-        api.get("/tasks"),
+        api.get("/tasks", { params: { scope: "personal" } }),
         api.get("/pomodoro/active"),
         api.get("/pomodoro/sessions"),
       ]);
@@ -413,11 +374,7 @@ const loadInitialData = async () => {
 
     if (active?.status === "Completed") {
       // Backend may complete an expired session while /active is being loaded.
-      await processCompletedSession(
-        active,
-        activeData.nextBreakType,
-        activeData.continuationTaskId,
-      );
+      await processCompletedSession(active, activeData.nextBreakType);
     } else if (
       active &&
       (active.status === "Running" || active.status === "Paused")
@@ -425,20 +382,15 @@ const loadInitialData = async () => {
       activeSession.value = active;
       if (active.sessionType === "Focus") {
         selectedTaskId.value = active.taskId ?? null;
-      } else {
-        selectedTaskId.value = active.continuationTaskId ?? null;
       }
       calculateRemainingTime(active);
-      if (active.status === "Running") {
-        syncMusicWithTimer(true);
-        startLocalTimer();
-      } else {
-        syncMusicWithTimer(false);
-      }
+      syncMusicWithTimer(active.status === "Running");
+      if (active.status === "Running") startLocalTimer();
     } else {
       activeSession.value = null;
       remainingSeconds.value = 0;
       selectedMode.value = "Focus";
+      syncMusicWithTimer(false);
     }
   } catch (error: any) {
     console.error("Pomodoro loading error:", error);
@@ -520,15 +472,7 @@ const completeSession = async () => {
     if (!completed)
       throw new Error("The server did not return the completed session.");
 
-    await processCompletedSession(
-      completed,
-      response.data.nextBreakType,
-      response.data.continuationTaskId,
-    );
-    successMessage.value =
-      completed.sessionType === "Focus"
-        ? "Focus completed! Your next break has started automatically."
-        : "Break completed! Your next Focus session has started automatically.";
+    await processCompletedSession(completed, response.data.nextBreakType);
   } catch (error: any) {
     errorMessage.value =
       error.response?.data?.message ??
@@ -540,7 +484,10 @@ const completeSession = async () => {
       if (session?.status === "Running" || session?.status === "Paused") {
         activeSession.value = session;
         calculateRemainingTime(session);
+        syncMusicWithTimer(session.status === "Running");
         if (session.status === "Running") startLocalTimer();
+      } else {
+        syncMusicWithTimer(false);
       }
     } catch {
       // Keep the original completion error visible.
@@ -552,11 +499,6 @@ const completeSession = async () => {
 
 const interruptSession = async () => {
   if (!activeSession.value || actionLoading.value) return;
-
-  const confirmed = window.confirm(
-    "Are you sure you want to interrupt this session?",
-  );
-  if (!confirmed) return;
 
   try {
     actionLoading.value = true;
@@ -580,7 +522,10 @@ const interruptSession = async () => {
       if (session?.status === "Running" || session?.status === "Paused") {
         activeSession.value = session;
         calculateRemainingTime(session);
+        syncMusicWithTimer(session.status === "Running");
         if (session.status === "Running") startLocalTimer();
+      } else {
+        syncMusicWithTimer(false);
       }
     } catch {
       // Keep the original error visible.
@@ -595,9 +540,9 @@ const selectPreset = async (presetName: PresetName) => {
     activeSession.value ||
     actionLoading.value ||
     settings.value.timerPreset === presetName
-  ) {
+  )
     return;
-  }
+
   try {
     actionLoading.value = true;
     errorMessage.value = "";
@@ -606,32 +551,21 @@ const selectPreset = async (presetName: PresetName) => {
     const response = await api.patch("/pomodoro/settings", {
       timerPreset: presetName,
     });
-
     const data = response.data.settings ?? response.data;
-
     const preset = presets.find((item) => item.name === presetName);
     const currentSettings = settings.value;
 
     settings.value = {
       timerPreset: data.timerPreset ?? presetName,
-
-      focusDuration:
-        data.focusDuration ?? preset?.focus ?? settings.value.focusDuration,
-
+      focusDuration: data.focusDuration ?? preset?.focus ?? currentSettings.focusDuration,
       shortBreakDuration:
-        data.shortBreakDuration ??
-        preset?.shortBreak ??
-        settings.value.shortBreakDuration, 
-
+        data.shortBreakDuration ?? preset?.shortBreak ?? currentSettings.shortBreakDuration,
       longBreakDuration:
-        data.longBreakDuration ??
-        preset?.longBreak ??
-        settings.value.longBreakDuration,
-
+        data.longBreakDuration ?? preset?.longBreak ?? currentSettings.longBreakDuration,
       sessionsBeforeLongBreak:
         data.sessionsBeforeLongBreak ??
         preset?.sessionsBeforeLongBreak ??
-        settings.value.sessionsBeforeLongBreak,
+        currentSettings.sessionsBeforeLongBreak,
     };
 
     await musicStore.startRandomYouTubeMusic(
@@ -647,12 +581,6 @@ const selectPreset = async (presetName: PresetName) => {
     actionLoading.value = false;
   }
 };
-
-// Fungsi untuk mengetes bel sementara
-// const testTimerSound = async () => {
-//   await prepareTimerSound();
-//   await playTimerTransitionSound();
-// };
 
 onMounted(async () => {
   await loadInitialData();
@@ -764,9 +692,7 @@ onUnmounted(() => {
         <p class="task-caption">
           {{
             activeSession
-              ? activeSession.sessionType === 'Focus'
-                ? `Working on: ${selectedTaskName}`
-                : 'Break session'
+              ? `Working on: ${selectedTaskName}`
               : `Selected task: ${selectedTaskName}`
           }}
         </p>
@@ -853,7 +779,6 @@ onUnmounted(() => {
 <style scoped>
 .pomodoro-page {
   width: 100%;
-    color: var(--text-main);
 }
 
 .page-header {
@@ -861,7 +786,7 @@ onUnmounted(() => {
 }
 
 .eyebrow {
-  color: var(--accent-color);
+  color: var(--accent-hover);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -870,12 +795,10 @@ onUnmounted(() => {
 
 .page-header h1 {
   font-size: 27px;
-    color: var(--text-main);
-
 }
 
 .subtitle {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 11px;
   margin-top: 8px;
 }
@@ -923,14 +846,14 @@ onUnmounted(() => {
 }
 
 .timer-description {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 11px;
 }
 
 .progress-track {
   width: 85%;
   height: 7px;
-  background: var(--border-color);
+  background: var(--bg-soft);
   border-radius: 20px;
   margin-top: 28px;
   overflow: hidden;
@@ -961,17 +884,17 @@ onUnmounted(() => {
 
 .primary-button {
   background: var(--accent-color);
-  color: var(--bg-card);
+  color: var(--accent-contrast);
 }
 
 .secondary-button {
-  background: var(--bg-soft);
-  color: var(--text-secondary);
+  background: var(--success-bg);
+  color: var(--success-color);
 }
 
 .interrupt-button {
-  background: var(--bg-accent);
-  color: var(--accent-color);
+  background: var(--danger-bg);
+  color: var(--danger-color);
 }
 
 .timer-buttons button:disabled {
@@ -982,7 +905,7 @@ onUnmounted(() => {
 .task-caption {
   margin-top: 22px;
   font-size: 10px;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .mode-section {
@@ -991,7 +914,6 @@ onUnmounted(() => {
 
 .mode-section h2 {
   font-size: 16px;
-  color: var(--text-main);
 }
 
 .mode-section > p {
@@ -1036,17 +958,15 @@ onUnmounted(() => {
 
 .mode-card strong {
   font-size: 11px;
-  color: var(--text-main);
-
 }
 
 .mode-card > span:last-child {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 9px;
 }
 
 .mode-card small {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 9px;
   line-height: 1.4;
 }
@@ -1063,7 +983,6 @@ onUnmounted(() => {
   display: block;
   font-size: 11px;
   font-weight: 600;
-  color: var(--text-main);
   margin-bottom: 10px;
 }
 
@@ -1072,13 +991,13 @@ onUnmounted(() => {
   padding: 11px;
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  background: var(--bg-soft);
-  font-size: 11px;
+  background: var(--input-bg);
   color: var(--text-main);
+  font-size: 11px;
 }
 
 .task-selection p {
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 10px;
   margin-top: 9px;
 }
@@ -1099,7 +1018,7 @@ onUnmounted(() => {
 
 .session-info span {
   display: block;
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 10px;
 }
 
@@ -1107,7 +1026,6 @@ onUnmounted(() => {
   display: block;
   font-size: 17px;
   margin-top: 9px;
-  color: var(--text-main);
 }
 
 .message,
@@ -1117,7 +1035,6 @@ onUnmounted(() => {
   border-radius: 9px;
   font-size: 11px;
   margin-bottom: 15px;
-  border: 1px solid var(--border-color);
 }
 
 .message {
@@ -1126,24 +1043,18 @@ onUnmounted(() => {
 }
 
 .error-message {
-  background: var(--bg-accent);
-  color: var(--text-main);
+  background: var(--danger-bg);
+  color: var(--danger-color);
 }
 
 .error-message button {
   display: block;
   margin-top: 8px;
-  background: var(--bg-card);
-  color: var(--text-main);
-  border: 1px solid var(--border-color);
-  padding: 5px 10px;
-  border-radius: 5px;
-  cursor: pointer;
 }
 
 .success-message {
-  background: var(--bg-soft);
-  color: var(--text-secondary);
+  background: var(--success-bg);
+  color: var(--success-color);
 }
 
 @media (max-width: 600px) {

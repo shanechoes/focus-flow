@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, onMounted } from "vue";
 import api from "../services/api";
 import { useMotivationStore } from "../stores/motivation";
@@ -168,7 +168,7 @@ onMounted(loadDashboard);
         <span
           >—
           {{
-            motivationStore.dailyMotivation?.motivation.author || "FocusFlow"
+            motivationStore.dailyMotivation?.motivation.author || "VeloTask"
           }}</span
         >
       </section>
@@ -577,3 +577,4 @@ onMounted(loadDashboard);
   }
 }
 </style>
+

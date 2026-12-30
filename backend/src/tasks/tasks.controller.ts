@@ -21,15 +21,15 @@ import {
   UseGuards,
   Request,
   ParseIntPipe,
-  UseInterceptors,
-  UploadedFile,
-  BadRequestException,
   StreamableFile,
+  UseInterceptors,
+  BadRequestException,
+  UploadedFile,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
+import { createReadStream, mkdirSync } from 'fs';
 import { randomUUID } from 'crypto';
-import { mkdirSync, createReadStream } from 'fs';
 import { extname, join } from 'path';
 
 import { TasksService } from './tasks.service';
